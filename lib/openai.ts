@@ -2,6 +2,9 @@ import OpenAI from "openai";
 import * as fs from "fs";
 import * as path from "path";
 
+export const OPENAI_TEXT_MODEL = "gpt-5.4-mini";
+export const OPENAI_IMAGE_MODEL = "gpt-image-2";
+
 // Lazy singleton — only instantiated when actually called, so missing key
 // during build-time static analysis doesn't crash the build.
 let _openai: OpenAI | null = null;
@@ -15,28 +18,24 @@ function getClient(): OpenAI {
 }
 
 /**
- * Generate text using GPT-4o-mini.
- * Drop-in replacement for the Gemini chat() function.
+ * Generate text using the current OpenAI text model.
  */
 export async function chatOpenAI(
   systemPrompt: string,
   userMessage: string,
   maxTokens = 512
 ): Promise<string> {
-  const response = await getClient().chat.completions.create({
-    model: "gpt-4o-mini",
-    messages: [
-      { role: "system", content: systemPrompt },
-      { role: "user", content: userMessage },
-    ],
-    max_tokens: maxTokens,
-    temperature: 0.9,
+  const response = await getClient().responses.create({
+    model: OPENAI_TEXT_MODEL,
+    instructions: systemPrompt,
+    input: userMessage,
+    max_output_tokens: maxTokens,
   });
-  return response.choices[0]?.message?.content?.trim() ?? "";
+  return response.output_text.trim();
 }
 
 /**
- * Generate a DALL-E 3 image from a description and save it locally.
+ * Generate an image from a description and save it locally.
  * Returns the relative URL path (e.g. /writing-images/abc123.png).
  */
 export async function generateSceneImage(
@@ -46,18 +45,20 @@ export async function generateSceneImage(
   // Keep images simple and abstract — evoke a mood or single object only.
   // Complex scenes give too many writing hints and constrain the child's imagination.
   const response = await getClient().images.generate({
-    model: "dall-e-3",
+    model: OPENAI_IMAGE_MODEL,
     prompt: `Children's storybook illustration. Painterly, magical, richly coloured. No text, no words, no letters. No human faces, no people. Evocative scene with atmosphere and colour: ${description}`,
     n: 1,
     size: "1024x1024",
-    quality: "standard",
-    response_format: "url",
+    quality: "medium",
+    output_format: "png",
   });
 
-  const imageUrl = (response.data ?? [])[0]?.url;
-  if (!imageUrl) throw new Error("No image URL returned from DALL-E");
+  const image = (response.data ?? [])[0];
+  if (!image?.b64_json && !image?.url) {
+    throw new Error(`No image data returned from ${OPENAI_IMAGE_MODEL}`);
+  }
 
-  // Save image locally (DALL-E URLs expire in 1 hour)
+  // Save image locally so generated writing prompts remain available later.
   const publicDir = path.join(process.cwd(), "public", "writing-images");
   if (!fs.existsSync(publicDir)) {
     fs.mkdirSync(publicDir, { recursive: true });
@@ -66,9 +67,13 @@ export async function generateSceneImage(
   const filename = `${sessionId}.png`;
   const filePath = path.join(publicDir, filename);
 
-  const imageResponse = await fetch(imageUrl);
-  const buffer = await imageResponse.arrayBuffer();
-  fs.writeFileSync(filePath, Buffer.from(buffer));
+  if (image.b64_json) {
+    fs.writeFileSync(filePath, Buffer.from(image.b64_json, "base64"));
+  } else if (image.url) {
+    const imageResponse = await fetch(image.url);
+    const buffer = await imageResponse.arrayBuffer();
+    fs.writeFileSync(filePath, Buffer.from(buffer));
+  }
 
   // Use the API route, not /writing-images/, because Next.js production
   // only serves files that existed in public/ at build time.

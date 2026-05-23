@@ -1,8 +1,10 @@
 import { NextResponse } from "next/server";
+import { backfillMissingChallengeLogs } from "@/lib/challengeLogBackfill";
 import { listChallengeLogs } from "@/lib/challengeLogBrowser";
 
 export async function GET() {
   try {
+    await backfillMissingChallengeLogs();
     const logs = listChallengeLogs();
     return NextResponse.json({ logs });
   } catch (error) {

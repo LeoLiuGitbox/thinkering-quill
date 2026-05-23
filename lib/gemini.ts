@@ -1,20 +1,20 @@
 /**
- * Google Gemini — drop-in replacement for lib/claude.ts
- *
- * Split model strategy:
- *   chat()    → gemini-flash-lite-latest  (hints, writing feedback, oracle, spells)
- *   chatPro() → gemini-pro-latest         (MCQ generation, AR, RC, exam creation)
- *   stream()  → gemini-flash-lite-latest  (oracle SSE streaming)
- *
- * Both functions retry up to 3× on 503 (high demand) with exponential backoff.
+ * OpenAI compatibility layer for routes that previously imported lib/gemini.ts.
  */
 
-import { GoogleGenerativeAI } from "@google/generative-ai";
+import type { ResponseStreamEvent } from "openai/resources/responses/responses";
+import { OPENAI_TEXT_MODEL, chatOpenAI } from "@/lib/openai";
+import OpenAI from "openai";
 
-const genAI = new GoogleGenerativeAI(process.env.GOOGLE_AI_KEY!);
-
-const flashModel = genAI.getGenerativeModel({ model: "gemini-flash-lite-latest" });
-const proModel   = genAI.getGenerativeModel({ model: "gemini-pro-latest" });
+let _openai: OpenAI | null = null;
+function getClient(): OpenAI {
+  if (!_openai) {
+    const apiKey = process.env.OPENAI_API_KEY;
+    if (!apiKey) throw new Error("OPENAI_API_KEY is not set");
+    _openai = new OpenAI({ apiKey });
+  }
+  return _openai;
+}
 
 // ─── Retry helper ─────────────────────────────────────────────────────────────
 
@@ -26,7 +26,7 @@ async function withRetry<T>(fn: () => Promise<T>, maxRetries = 3): Promise<T> {
     } catch (err: unknown) {
       lastErr = err;
       const status = (err as { status?: number })?.status;
-      if (status === 503 && attempt < maxRetries - 1) {
+      if ((status === 429 || status === 500 || status === 503) && attempt < maxRetries - 1) {
         await new Promise((r) => setTimeout(r, 1000 * (attempt + 1)));
         continue;
       }
@@ -36,97 +36,51 @@ async function withRetry<T>(fn: () => Promise<T>, maxRetries = 3): Promise<T> {
   throw lastErr;
 }
 
-// ─── chat — Flash Lite (fast, cheap) ─────────────────────────────────────────
-
 export async function chat(
   system: string,
   user: string,
   maxTokens = 4096
 ): Promise<string> {
-  return withRetry(async () => {
-    const result = await flashModel.generateContent({
-      systemInstruction: system,
-      contents: [{ role: "user", parts: [{ text: user }] }],
-      generationConfig: { maxOutputTokens: maxTokens },
-    });
-    return result.response.text();
-  });
+  return withRetry(() => chatOpenAI(system, user, maxTokens));
 }
-
-// ─── chatPro — Gemini Pro (JSON structured output: MCQ, AR, RC, exam) ────────
 
 export async function chatPro(
   system: string,
   user: string,
   maxTokens = 16384
 ): Promise<string> {
-  return withRetry(async () => {
-    const result = await proModel.generateContent({
-      systemInstruction: system,
-      contents: [{ role: "user", parts: [{ text: user }] }],
-      generationConfig: {
-        maxOutputTokens: maxTokens,
-        responseMimeType: "application/json",
-      },
-    });
-    const candidate = result.response.candidates?.[0];
-    if (candidate?.finishReason === "MAX_TOKENS") {
-      throw new Error(`Gemini Pro truncated output (MAX_TOKENS at ${maxTokens})`);
-    }
-    return result.response.text();
-  });
+  return withRetry(() => chatOpenAI(system, user, maxTokens));
 }
-
-// ─── chatFlash — Flash Latest (fast structured JSON: quest generation) ────────
-
-const flashLatestModel = genAI.getGenerativeModel({ model: "gemini-flash-latest" });
 
 export async function chatFlash(
   system: string,
   user: string,
   maxTokens = 16384
 ): Promise<string> {
-  return withRetry(async () => {
-    const result = await flashLatestModel.generateContent({
-      systemInstruction: system,
-      contents: [{ role: "user", parts: [{ text: user }] }],
-      generationConfig: {
-        maxOutputTokens: maxTokens,
-        responseMimeType: "application/json",
-      },
-    });
-    const candidate = result.response.candidates?.[0];
-    if (candidate?.finishReason === "MAX_TOKENS") {
-      throw new Error(`Gemini Flash truncated output (MAX_TOKENS at ${maxTokens})`);
-    }
-    return result.response.text();
-  });
+  return withRetry(() => chatOpenAI(system, user, maxTokens));
 }
-
-// ─── stream — Flash Lite streaming for Oracle SSE ────────────────────────────
 
 export async function* stream(
   system: string,
   userMessages: { role: "user" | "model"; content: string }[],
   maxTokens = 2048
 ): AsyncGenerator<string> {
-  const result = await withRetry(() =>
-    flashModel.generateContentStream({
-      systemInstruction: system,
-      contents: userMessages.map((m) => ({
-        role: m.role,
-        parts: [{ text: m.content }],
-      })),
-      generationConfig: { maxOutputTokens: maxTokens },
-    })
-  );
-  for await (const chunk of result.stream) {
-    const text = chunk.text();
-    if (text) yield text;
+  const input = userMessages
+    .map((m) => `${m.role === "model" ? "Assistant" : "User"}: ${m.content}`)
+    .join("\n\n");
+  const result = getClient().responses.stream({
+    model: OPENAI_TEXT_MODEL,
+    instructions: system,
+    input,
+    max_output_tokens: maxTokens,
+  });
+  for await (const chunk of result) {
+    const event = chunk as ResponseStreamEvent;
+    if (event.type === "response.output_text.delta") {
+      yield event.delta;
+    }
   }
 }
-
-// ─── parseJSON — pure utility, no API call ────────────────────────────────────
 
 export function parseJSON<T>(raw: string): T {
   const cleaned = raw

@@ -158,8 +158,7 @@ export default function QuestPlayPage() {
 
       const isAR = region === "Forest of Patterns";
       const rawQs: Question[] = data.questions || [];
-      const genSystemPrompt: string = data.systemPrompt || "";
-      const genUserPrompt: string = data.userPrompt || "";
+      if (data.logPath) logPathRef.current = data.logPath;
 
       const states: QuestionState[] = rawQs.map((q: Question) => {
         const opts = (q.options || []) as string[];
@@ -173,39 +172,7 @@ export default function QuestPlayPage() {
         };
       });
 
-      // Phase 2: Write challenge log in background (fire-and-forget)
       const statesWithHints = states;
-      const profileName = profileData.profile?.mageName || `Profile ${profileId}`;
-      const logQuestions = statesWithHints.map((s, i) => ({
-        idx: i,
-        knowledgePointCode: s.question.knowledgePointCode,
-        questionText: s.question.questionText,
-        context: s.question.context,
-        options: s.question.options as string[] | undefined,
-        options_ar: s.question.options_ar,
-        gridData: s.question.gridData,
-        type: s.question.type,
-        correct: s.question.correct,
-        explanation: s.question.explanation,
-        hint1: s.hint1 || "",
-        hint2: s.hint2 || "",
-      }));
-
-      fetch("/api/quest/log", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          profileId: parseInt(profileId),
-          profileName,
-          subject: data.subject,
-          difficulty: questParams.difficulty,
-          systemPrompt: genSystemPrompt,
-          userPrompt: genUserPrompt,
-          questions: logQuestions,
-        }),
-      }).then(r => r.json()).then(d => {
-        if (d.logPath) logPathRef.current = d.logPath;
-      }).catch(err => console.error("Failed to write quest log:", err));
 
       setQuestions(statesWithHints);
       setGenerating(false);

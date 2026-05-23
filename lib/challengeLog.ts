@@ -74,8 +74,8 @@ function formatDisplayTime(d: Date): string {
   return d.toISOString().replace("T", " ").slice(0, 19);
 }
 
-export function makeQuestLogPath(subject: string, profileId: number): string {
-  const ts = formatTimestamp(new Date());
+export function makeQuestLogPath(subject: string, profileId: number, createdAt = new Date()): string {
+  const ts = formatTimestamp(createdAt);
   return path.join(logDir(), `${subject}_${ts}_pid${profileId}.md`);
 }
 
@@ -191,11 +191,12 @@ export function writeQuestLog(p: {
   systemPrompt: string;
   userPrompt: string;
   questions: QuestLogQuestion[];
+  createdAt?: Date;
 }): string {
   try {
     ensureDir();
-    const logPath = makeQuestLogPath(p.subject, p.profileId);
-    const now = new Date();
+    const now = p.createdAt ?? new Date();
+    const logPath = makeQuestLogPath(p.subject, p.profileId, now);
 
     const subjectLabels: Record<string, string> = {
       QR: "Quantitative Reasoning",
@@ -416,5 +417,61 @@ export function appendWritingSubmission(
     console.log(`[challengeLog] Writing submission appended: ${logPath}`);
   } catch (err) {
     console.error("[challengeLog] Failed to append writing submission:", err);
+  }
+}
+
+// ─── Write Coaching Writing Log (micro-skill / guided writing) ───────────────
+
+export function writeWritingCoachingLog(p: {
+  sessionId: number;
+  createdAt: Date;
+  profileId: number;
+  profileName: string;
+  mode: string;
+  targetSkill?: string | null;
+  promptText: string;
+  draftV1?: string | null;
+  draftV2?: string | null;
+  feedback?: WritingFeedback | null;
+  sparksEarned: number;
+  submittedAt: string;
+}): string {
+  try {
+    ensureDir();
+    const logPath = makeWritingLogPath(p.sessionId, p.createdAt);
+    const modeLabel = p.mode === "guided_writing" ? "Guided Writing" : "Micro Skill Drill";
+
+    let md = `# Writing Session — ${formatDisplayTime(p.createdAt)}\n`;
+    md += `**Student:** ${p.profileName} (ID: ${p.profileId}) · **Mode:** ${modeLabel}`;
+    if (p.targetSkill) md += ` · **Skill:** ${p.targetSkill}`;
+    md += "\n\n---\n\n";
+
+    md += `## Prompt\n\n${p.promptText}\n\n---\n\n`;
+
+    if (p.draftV1?.trim()) {
+      md += `## Draft 1\n\n${p.draftV1.trim()}\n\n---\n\n`;
+    }
+
+    if (p.draftV2?.trim()) {
+      md += `## Revised Draft\n\n${p.draftV2.trim()}\n\n---\n\n`;
+    }
+
+    if (p.feedback) {
+      md += `## AI Feedback · ${p.submittedAt}\n\n`;
+      if (p.feedback.strength) md += `**Strength:** ${p.feedback.strength}\n\n`;
+      if (p.feedback.priorityIssue) md += `**Priority Issue:** ${p.feedback.priorityIssue}\n\n`;
+      if (p.feedback.revisionInstruction) md += `**Revision Instruction:** ${p.feedback.revisionInstruction}\n\n`;
+      if (p.feedback.modelExample) md += `**Model Example:**\n> ${p.feedback.modelExample}\n\n`;
+      if (p.feedback.nextStep) md += `**Next Step:** ${p.feedback.nextStep}\n\n`;
+    }
+
+    md += `**Sparks Earned:** +${p.sparksEarned} ✦\n`;
+
+    fs.writeFileSync(logPath, md, "utf8");
+    console.log(`[challengeLog] Writing coaching log written: ${logPath}`);
+    return logPath;
+  } catch (err) {
+    console.error("[challengeLog] Failed to write writing coaching log:", err);
+    return "";
   }
 }

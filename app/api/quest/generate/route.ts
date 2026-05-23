@@ -22,6 +22,7 @@ import { PAPER_FOLDING_QUESTIONS } from "@/lib/staticQuestions/paperFolding";
 import { TopicAllocation } from "@/lib/session";
 import { getDefaultMicroSkillCode } from "@/lib/knowledge/microSkills";
 import { validateQuestQuestions } from "@/lib/aiValidation";
+import { writeQuestLog } from "@/lib/challengeLog";
 
 function getString(question: Record<string, unknown>, key: string) {
   const value = question[key];
@@ -297,6 +298,9 @@ export async function POST(request: NextRequest) {
         },
       },
       include: {
+        profile: {
+          select: { mageName: true },
+        },
         questions: {
           orderBy: { questionIndex: "asc" },
           select: { id: true, questionIndex: true },
@@ -312,9 +316,48 @@ export async function POST(request: NextRequest) {
       questQuestionId: questionIdByIndex.get(clientQuestion.questionIndex),
     }));
 
+    const logQuestions = clientQuestions.map((clientQuestion, idx) => {
+      const question = clientQuestion as Record<string, unknown>;
+      return {
+        idx,
+        knowledgePointCode:
+          typeof question.knowledgePointCode === "string"
+            ? question.knowledgePointCode
+            : "Unknown",
+        questionText:
+          typeof question.questionText === "string" ? question.questionText : "",
+        context: typeof question.context === "string" ? question.context : undefined,
+        options: Array.isArray(question.options)
+          ? question.options.map((option: unknown) => String(option))
+          : undefined,
+        options_ar: Array.isArray(question.options_ar) ? question.options_ar : undefined,
+        gridData: Array.isArray(question.gridData)
+          ? (question.gridData as unknown[][])
+          : undefined,
+        type: typeof question.type === "string" ? question.type : undefined,
+        correct: typeof question.correct === "string" ? question.correct : "",
+        explanation:
+          typeof question.explanation === "string" ? question.explanation : "",
+        hint1: "",
+        hint2: "",
+      };
+    });
+
+    const logPath = writeQuestLog({
+      profileId,
+      profileName: questSession.profile.mageName,
+      subject,
+      difficulty,
+      systemPrompt,
+      userPrompt,
+      questions: logQuestions,
+      createdAt: questSession.startedAt,
+    });
+
     return NextResponse.json({
       questSessionId: questSession.id,
       questions: clientQuestions,
+      logPath,
       allocation: {
         familiar,
         challenge,

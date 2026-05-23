@@ -1,14 +1,15 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { OPENAI_IMAGE_MODEL, OPENAI_TEXT_MODEL } from "@/lib/openai";
 
 const ALLOWED_KEYS = [
-  "ai_platform",        // "anthropic" | "openai" | "gemini"
+  "ai_platform",        // "openai"; older values may exist from previous providers
   "anthropic_api_key",
   "openai_api_key",
   "google_ai_key",
   "anthropic_model",    // e.g. "claude-sonnet-4-5"
-  "openai_text_model",  // e.g. "gpt-4o"
-  "openai_image_model", // e.g. "dall-e-3"
+  "openai_text_model",  // e.g. "gpt-5.4-mini"
+  "openai_image_model", // e.g. "gpt-image-2"
   "gemini_pro_model",   // e.g. "gemini-2.5-pro-latest"
   "gemini_flash_model", // e.g. "gemini-2.0-flash-lite"
 ];
@@ -69,101 +70,57 @@ export async function POST(request: NextRequest) {
     const s: Record<string, string> = {};
     for (const r of rows) s[r.key] = r.value;
 
-    const platform = s.ai_platform || "anthropic";
+    const platform = "openai";
 
     if (type === "text") {
-      if (platform === "gemini") {
-        const key = s.google_ai_key;
-        if (!key) return NextResponse.json({ ok: false, error: "No Google AI key saved" });
+      const key = s.openai_api_key || process.env.OPENAI_API_KEY;
+      if (!key) return NextResponse.json({ ok: false, error: "No OpenAI API key saved" });
 
-        const model = s.gemini_pro_model || "gemini-2.5-pro-latest";
-        const res = await fetch(
-          `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${key}`,
-          {
-            method: "POST",
-            headers: { "content-type": "application/json" },
-            body: JSON.stringify({
-              contents: [{ parts: [{ text: "Reply with exactly: TEST_OK" }] }],
-              generationConfig: { maxOutputTokens: 32 },
-            }),
-          }
-        );
-        const data = await res.json() as { candidates?: { content: { parts: { text: string }[] } }[]; error?: { message: string } };
-        if (!res.ok) return NextResponse.json({ ok: false, error: data.error?.message || "API error" });
-        const text = data.candidates?.[0]?.content?.parts?.[0]?.text || "";
-        return NextResponse.json({ ok: true, response: text.trim(), model, platform });
-
-      } else if (platform === "anthropic") {
-        const key = s.anthropic_api_key;
-        if (!key) return NextResponse.json({ ok: false, error: "No Anthropic API key saved" });
-
-        const model = s.anthropic_model || "claude-sonnet-4-5";
-        const res = await fetch("https://api.anthropic.com/v1/messages", {
-          method: "POST",
-          headers: {
-            "x-api-key": key,
-            "anthropic-version": "2023-06-01",
-            "content-type": "application/json",
-          },
-          body: JSON.stringify({
-            model,
-            max_tokens: 64,
-            messages: [{ role: "user", content: "Reply with exactly: TEST_OK" }],
-          }),
-        });
-        const data = await res.json() as { content?: {text: string}[]; error?: {message: string} };
-        if (!res.ok) return NextResponse.json({ ok: false, error: data.error?.message || "API error" });
-        const text = data.content?.[0]?.text || "";
-        return NextResponse.json({ ok: true, response: text.trim(), model, platform });
-
-      } else {
-        // OpenAI
-
-        const key = s.openai_api_key;
-        if (!key) return NextResponse.json({ ok: false, error: "No OpenAI API key saved" });
-
-        const model = s.openai_text_model || "gpt-4o-mini";
-        const res = await fetch("https://api.openai.com/v1/chat/completions", {
-          method: "POST",
-          headers: { "Authorization": `Bearer ${key}`, "content-type": "application/json" },
-          body: JSON.stringify({
-            model,
-            max_tokens: 64,
-            messages: [{ role: "user", content: "Reply with exactly: TEST_OK" }],
-          }),
-        });
-        const data = await res.json() as { choices?: {message: {content: string}}[]; error?: {message: string} };
-        if (!res.ok) return NextResponse.json({ ok: false, error: data.error?.message || "API error" });
-        const text = data.choices?.[0]?.message?.content || "";
-        return NextResponse.json({ ok: true, response: text.trim(), model, platform });
-      }
+      const model = OPENAI_TEXT_MODEL;
+      const res = await fetch("https://api.openai.com/v1/responses", {
+        method: "POST",
+        headers: { "Authorization": `Bearer ${key}`, "content-type": "application/json" },
+        body: JSON.stringify({
+          model,
+          input: "Reply with exactly: TEST_OK",
+          max_output_tokens: 64,
+        }),
+      });
+      const data = await res.json() as { output_text?: string; error?: {message: string} };
+      if (!res.ok) return NextResponse.json({ ok: false, error: data.error?.message || "API error" });
+      return NextResponse.json({ ok: true, response: data.output_text?.trim() || "", model, platform });
     }
 
     if (type === "image") {
-      const key = s.openai_api_key;
+      const key = s.openai_api_key || process.env.OPENAI_API_KEY;
       if (!key) return NextResponse.json({ ok: false, error: "No OpenAI API key saved (DALL-E requires OpenAI)" });
 
+      const model = OPENAI_IMAGE_MODEL;
       const res = await fetch("https://api.openai.com/v1/images/generations", {
         method: "POST",
         headers: { "Authorization": `Bearer ${key}`, "content-type": "application/json" },
         body: JSON.stringify({
-          model: "dall-e-3",
+          model,
           prompt: "A single glowing golden feather quill on a dark blue background. Minimal, simple.",
           n: 1,
           size: "1024x1024",
-          quality: "standard",
-          response_format: "url",
+          quality: "low",
+          output_format: "png",
         }),
       });
 
       // Read as text first to avoid crash on empty/non-JSON body
       const raw = await res.text();
-      let data: { data?: { url: string }[]; error?: { message: string } } = {};
+      let data: { data?: { b64_json?: string; url?: string }[]; error?: { message: string } } = {};
       try { data = JSON.parse(raw); } catch {
         return NextResponse.json({ ok: false, error: `Unexpected response (HTTP ${res.status}): ${raw.slice(0, 200)}` });
       }
       if (!res.ok) return NextResponse.json({ ok: false, error: data.error?.message || `HTTP ${res.status}` });
-      return NextResponse.json({ ok: true, imageUrl: data.data?.[0]?.url, platform: "openai" });
+      const image = data.data?.[0];
+      const imageUrl = image?.b64_json
+        ? `data:image/png;base64,${image.b64_json}`
+        : image?.url;
+      return NextResponse.json({ ok: true, imageUrl, model, platform: "openai" });
     }
 
     return NextResponse.json({ error: "Unknown test type" }, { status: 400 });

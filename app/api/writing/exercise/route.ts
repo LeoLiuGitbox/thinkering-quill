@@ -12,6 +12,7 @@ import {
 import { checkAndAwardBadges } from "@/lib/badges";
 import { completeWritingSession } from "@/lib/writingProgress";
 import type { WritingMode } from "@/types/writing";
+import { writeWritingCoachingLog } from "@/lib/challengeLog";
 
 type DraftStage = "draft_v1" | "draft_v2";
 const WRITING_REVISION_WISDOM_BONUS = 1;
@@ -354,7 +355,13 @@ export async function POST(request: NextRequest) {
 
     const existingSession = await prisma.writingSession.findUnique({
       where: { id: sessionId },
-      select: { id: true, profileId: true, sparksEarned: true },
+      select: {
+        id: true,
+        profileId: true,
+        sparksEarned: true,
+        createdAt: true,
+        profile: { select: { mageName: true } },
+      },
     });
 
     if (!existingSession || existingSession.profileId !== profileId) {
@@ -428,6 +435,20 @@ export async function POST(request: NextRequest) {
           console.error("Badge check failed:", err)
         );
 
+        writeWritingCoachingLog({
+          sessionId,
+          createdAt: existingSession.createdAt,
+          profileId,
+          profileName: existingSession.profile.mageName,
+          mode,
+          targetSkill: skillCode,
+          promptText,
+          draftV1: draftText,
+          feedback,
+          sparksEarned,
+          submittedAt: new Date().toISOString().replace("T", " ").slice(0, 19),
+        });
+
         return NextResponse.json({
           feedback,
           completed: true,
@@ -482,6 +503,21 @@ export async function POST(request: NextRequest) {
     checkAndAwardBadges(profileId, "writing").catch((err) =>
       console.error("Badge check failed:", err)
     );
+
+    writeWritingCoachingLog({
+      sessionId,
+      createdAt: existingSession.createdAt,
+      profileId,
+      profileName: existingSession.profile.mageName,
+      mode,
+      targetSkill: skillCode,
+      promptText,
+      draftV1: existingFeedback?.draftV1 ?? null,
+      draftV2: draftText,
+      feedback: summaryFeedback,
+      sparksEarned,
+      submittedAt: new Date().toISOString().replace("T", " ").slice(0, 19),
+    });
 
     return NextResponse.json({
       completed: true,

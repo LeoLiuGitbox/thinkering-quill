@@ -21,32 +21,17 @@ type TestResult = {
 };
 
 const OPENAI_TEXT_MODELS = [
-  "gpt-4o",
-  "gpt-4o-mini",
-  "gpt-4-turbo",
-];
-
-const GEMINI_PRO_MODELS = [
-  "gemini-2.5-pro-latest",
-  "gemini-pro-latest",
-  "gemini-1.5-pro-latest",
-];
-
-const GEMINI_FLASH_MODELS = [
-  "gemini-2.0-flash-lite",
-  "gemini-flash-lite-latest",
-  "gemini-1.5-flash-latest",
+  "gpt-5.4-mini",
+  "gpt-5.4",
+  "gpt-5.4-nano",
+  "gpt-5.5",
 ];
 
 export default function SettingsPage() {
   const [settings, setSettings] = useState<Settings>({});
-  const [platform, setPlatform] = useState<"openai" | "gemini">("gemini");
+  const [platform] = useState<"openai">("openai");
   const [openaiKey, setOpenaiKey] = useState("");
-  const [openaiTextModel, setOpenaiTextModel] = useState("gpt-4o");
-  const [googleKey, setGoogleKey] = useState("");
-  const [showGoogleKey, setShowGoogleKey] = useState(false);
-  const [geminiProModel, setGeminiProModel] = useState("gemini-2.5-pro-latest");
-  const [geminiFlashModel, setGeminiFlashModel] = useState("gemini-2.0-flash-lite");
+  const [openaiTextModel, setOpenaiTextModel] = useState("gpt-5.4-mini");
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
   const [showOpenaiKey, setShowOpenaiKey] = useState(false);
@@ -60,10 +45,9 @@ export default function SettingsPage() {
       .then(d => {
         const s: Settings = d.settings || {};
         setSettings(s);
-        if (s.ai_platform && s.ai_platform !== "anthropic") setPlatform(s.ai_platform as "openai" | "gemini");
-        if (s.openai_text_model) setOpenaiTextModel(s.openai_text_model);
-        if (s.gemini_pro_model) setGeminiProModel(s.gemini_pro_model);
-        if (s.gemini_flash_model) setGeminiFlashModel(s.gemini_flash_model);
+        if (s.openai_text_model && OPENAI_TEXT_MODELS.includes(s.openai_text_model)) {
+          setOpenaiTextModel(s.openai_text_model);
+        }
         // Show masked key as placeholder — user must retype to change
         setLoading(false);
       })
@@ -77,15 +61,10 @@ export default function SettingsPage() {
       const body: Record<string, string> = {
         ai_platform: platform,
         openai_text_model: openaiTextModel,
-        openai_image_model: "dall-e-3",
-        gemini_pro_model: geminiProModel,
-        gemini_flash_model: geminiFlashModel,
+        openai_image_model: "gpt-image-2",
       };
       if (openaiKey.trim() && !openaiKey.includes("…")) {
         body.openai_api_key = openaiKey.trim();
-      }
-      if (googleKey.trim() && !googleKey.includes("…")) {
-        body.google_ai_key = googleKey.trim();
       }
 
       await fetch("/api/settings", {
@@ -132,7 +111,7 @@ export default function SettingsPage() {
       });
       const data = await res.json() as { ok: boolean; imageUrl?: string; error?: string };
       if (data.ok && data.imageUrl) {
-        setImageTest({ status: "ok", imageUrl: data.imageUrl, message: "✓ DALL-E 3 image generated" });
+        setImageTest({ status: "ok", imageUrl: data.imageUrl, message: "✓ gpt-image-2 image generated" });
       } else {
         setImageTest({ status: "error", message: data.error || "Unknown error" });
       }
@@ -161,39 +140,19 @@ export default function SettingsPage() {
         <div className="text-center mb-8">
           <div className="text-5xl mb-3">⚙️</div>
           <h1 className="text-3xl font-bold mb-1" style={{ color: "#E7C777" }}>AI Settings</h1>
-          <p style={{ color: "#EADFC8", opacity: 0.7 }}>Configure which AI powers the Archive Hall</p>
+          <p style={{ color: "#EADFC8", opacity: 0.7 }}>Configure the OpenAI models that power the Archive Hall</p>
         </div>
 
-        {/* Platform selector */}
         <div className="rounded-xl p-6 mb-5 border" style={{ background: "#1E2E5A", borderColor: "#B68A3A44" }}>
           <h2 className="font-bold mb-4" style={{ color: "#E7C777" }}>AI Platform</h2>
-          <div className="grid grid-cols-2 gap-3">
-            {([
-              { id: "openai", label: "OpenAI GPT", icon: "🧠", desc: "Single key for text + images" },
-              { id: "gemini", label: "Google Gemini", icon: "✨", desc: "Flash + Pro split model" },
-            ] as const).map(opt => (
-              <button
-                key={opt.id}
-                onClick={() => setPlatform(opt.id)}
-                className="p-4 rounded-xl text-left transition-all border-2"
-                style={{
-                  background: platform === opt.id ? "#0F1C3F" : "transparent",
-                  borderColor: platform === opt.id ? "#B68A3A" : "#B68A3A33",
-                }}
-              >
-                <div className="text-2xl mb-1">{opt.icon}</div>
-                <div className="font-bold text-sm" style={{ color: platform === opt.id ? "#E7C777" : "#EADFC8" }}>
-                  {opt.label}
-                </div>
-                <div className="text-xs mt-0.5" style={{ color: "#EADFC8", opacity: 0.6 }}>{opt.desc}</div>
-                {platform === opt.id && (
-                  <div className="text-xs mt-1 font-bold" style={{ color: "#B68A3A" }}>✓ Active</div>
-                )}
-              </button>
-            ))}
+          <div className="p-4 rounded-xl text-left border-2" style={{ background: "#0F1C3F", borderColor: "#B68A3A" }}>
+            <div className="text-2xl mb-1">🧠</div>
+            <div className="font-bold text-sm" style={{ color: "#E7C777" }}>OpenAI GPT</div>
+            <div className="text-xs mt-0.5" style={{ color: "#EADFC8", opacity: 0.6 }}>Single key for text + images</div>
+            <div className="text-xs mt-1 font-bold" style={{ color: "#B68A3A" }}>✓ Active</div>
           </div>
           <p className="text-xs mt-3" style={{ color: "#EADFC8", opacity: 0.5 }}>
-            Note: DALL-E image generation always requires an OpenAI key.
+            Google AI is temporarily disabled for this project.
           </p>
         </div>
 
@@ -203,7 +162,7 @@ export default function SettingsPage() {
 
           <div className="mb-4">
             <label className="block text-xs mb-1.5" style={{ color: "#B68A3A" }}>
-              API Key <span style={{ opacity: 0.6 }}>(required for DALL-E images)</span>
+              API Key <span style={{ opacity: 0.6 }}>(required for text and images)</span>
             </label>
             <div className="flex gap-2">
               <input
@@ -241,66 +200,6 @@ export default function SettingsPage() {
                 <option key={m} value={m}>{m}</option>
               ))}
             </select>
-          </div>
-        </div>
-
-        {/* Gemini settings */}
-        <div className="rounded-xl p-6 mb-5 border" style={{ background: "#1E2E5A", borderColor: "#B68A3A44" }}>
-          <h2 className="font-bold mb-4" style={{ color: "#E7C777" }}>✨ Google Gemini</h2>
-
-          <div className="mb-4">
-            <label className="block text-xs mb-1.5" style={{ color: "#B68A3A" }}>API Key (GOOGLE_AI_KEY)</label>
-            <div className="flex gap-2">
-              <input
-                type={showGoogleKey ? "text" : "password"}
-                value={googleKey}
-                onChange={e => setGoogleKey(e.target.value)}
-                placeholder={settings.google_ai_key || "AIzaSy…"}
-                className="flex-1 px-3 py-2 rounded-lg text-sm outline-none"
-                style={{ background: "#0F1C3F", border: "1px solid #B68A3A44", color: "#EADFC8" }}
-              />
-              <button
-                onClick={() => setShowGoogleKey(v => !v)}
-                className="px-3 py-2 rounded-lg text-xs"
-                style={{ background: "#0F1C3F", border: "1px solid #B68A3A44", color: "#B68A3A" }}
-              >
-                {showGoogleKey ? "Hide" : "Show"}
-              </button>
-            </div>
-            {settings.google_ai_key && (
-              <p className="text-xs mt-1" style={{ color: "#22c55e" }}>
-                ✓ Key saved ({settings.google_ai_key})
-              </p>
-            )}
-          </div>
-
-          <div className="grid grid-cols-2 gap-3">
-            <div>
-              <label className="block text-xs mb-1.5" style={{ color: "#B68A3A" }}>Pro Model <span style={{ opacity: 0.6 }}>(question gen)</span></label>
-              <select
-                value={geminiProModel}
-                onChange={e => setGeminiProModel(e.target.value)}
-                className="w-full px-3 py-2 rounded-lg text-sm outline-none"
-                style={{ background: "#0F1C3F", border: "1px solid #B68A3A44", color: "#EADFC8" }}
-              >
-                {GEMINI_PRO_MODELS.map(m => (
-                  <option key={m} value={m}>{m}</option>
-                ))}
-              </select>
-            </div>
-            <div>
-              <label className="block text-xs mb-1.5" style={{ color: "#B68A3A" }}>Flash Model <span style={{ opacity: 0.6 }}>(hints, oracle)</span></label>
-              <select
-                value={geminiFlashModel}
-                onChange={e => setGeminiFlashModel(e.target.value)}
-                className="w-full px-3 py-2 rounded-lg text-sm outline-none"
-                style={{ background: "#0F1C3F", border: "1px solid #B68A3A44", color: "#EADFC8" }}
-              >
-                {GEMINI_FLASH_MODELS.map(m => (
-                  <option key={m} value={m}>{m}</option>
-                ))}
-              </select>
-            </div>
           </div>
         </div>
 
@@ -363,7 +262,7 @@ export default function SettingsPage() {
               <div>
                 <div className="text-sm font-bold" style={{ color: "#EADFC8" }}>Image Generation</div>
                 <div className="text-xs" style={{ color: "#EADFC8", opacity: 0.5 }}>
-                  Tests DALL-E 3 (OpenAI key required) — costs ~$0.04
+                  Tests gpt-image-2 (OpenAI key required)
                 </div>
               </div>
               <button
