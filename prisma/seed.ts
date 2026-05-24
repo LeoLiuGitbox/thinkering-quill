@@ -2,10 +2,9 @@
 import { PrismaLibSql } from "@prisma/adapter-libsql";
 // @ts-ignore — Prisma 7 generated client
 import { PrismaClient } from "../app/generated/prisma/client";
-import path from "path";
+import { getLibSqlConfig } from "../lib/databaseConfig";
 
-const DB_URL = process.env.DATABASE_URL ?? `file://${path.join(process.cwd(), "prisma/dev.db")}`;
-const adapter = new PrismaLibSql({ url: DB_URL });
+const adapter = new PrismaLibSql(getLibSqlConfig({ allowLocalFallback: true }));
 const prisma = new PrismaClient({ adapter } as never);
 
 const ARTIFACTS = [

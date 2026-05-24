@@ -1,17 +1,14 @@
 import { PrismaLibSql } from "@prisma/adapter-libsql";
 // @ts-ignore — Prisma 7 generated client
 import { PrismaClient } from "../app/generated/prisma/client";
-import path from "path";
-
-const DB_URL = process.env.DATABASE_URL ?? `file://${path.join(process.cwd(), "prisma/dev.db")}`;
+import { getLibSqlConfig } from "./databaseConfig";
 
 const globalForPrisma = globalThis as unknown as {
   prisma: InstanceType<typeof PrismaClient> | undefined;
 };
 
 function createPrismaClient() {
-  // PrismaLibSql takes a config object { url }, NOT a pre-created libsql client
-  const adapter = new PrismaLibSql({ url: DB_URL });
+  const adapter = new PrismaLibSql(getLibSqlConfig());
   return new PrismaClient({ adapter } as never);
 }
 

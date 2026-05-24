@@ -69,7 +69,7 @@ Create a local env file with at least:
 
 ```bash
 DATABASE_URL="file:./prisma/dev.db"
-GOOGLE_AI_KEY="your-google-ai-key"
+OPENAI_API_KEY="your-openai-api-key"
 ```
 
 Start the local development server:
@@ -90,6 +90,17 @@ http://localhost:3000
 - K12 knowledge-structure integration is being treated as a separate architecture/data track and is not yet the default application backbone.
 - Review screens are expected to teach from mistakes: missed or skipped questions should show the full question, context, student answer, correct answer, and explanation.
 - This is a local-first app. It uses lightweight profile selection, but score-affecting routes should compute correctness from server-persisted questions rather than trusting client-submitted answers.
+
+## Vercel Deployment
+
+The local sqlite file is only for development. Production deployments must set a persistent database URL:
+
+```bash
+DATABASE_URL="libsql://your-database.turso.io"
+TURSO_AUTH_TOKEN="your-turso-token"
+```
+
+`LIBSQL_AUTH_TOKEN` or `DATABASE_AUTH_TOKEN` can be used instead of `TURSO_AUTH_TOKEN`.
 
 ## Checks
 
