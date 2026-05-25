@@ -8,11 +8,15 @@ export function isManagedRuntime() {
   return Boolean(process.env.VERCEL || process.env.VERCEL_ENV);
 }
 
+export function isProductionBuildPhase() {
+  return process.env.NEXT_PHASE === "phase-production-build";
+}
+
 export function getDatabaseUrl(options: { allowLocalFallback?: boolean } = {}) {
   const databaseUrl = process.env.DATABASE_URL?.trim();
   if (databaseUrl) return databaseUrl;
 
-  if (options.allowLocalFallback ?? !isManagedRuntime()) {
+  if (options.allowLocalFallback ?? (!isManagedRuntime() || isProductionBuildPhase())) {
     return getLocalDatabaseUrl();
   }
 
