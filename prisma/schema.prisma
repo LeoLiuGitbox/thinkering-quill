@@ -9,6 +9,9 @@ datasource db {
 
 model Profile {
   id            Int      @id @default(autoincrement())
+  username      String?  @unique
+  passwordHash  String?
+  isAdmin       Boolean  @default(false)
   mageName      String
   avatarColour  String   @default("#B68A3A")
   totalXP       Int      @default(0)

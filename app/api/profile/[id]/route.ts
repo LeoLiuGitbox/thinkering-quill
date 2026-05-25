@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { syncUnlockedArtifacts } from "@/lib/artifacts";
 import { buildWritingProgressPayload } from "@/lib/writingProgress";
+import { hashPassword, isValidPassword, requireAdminSession } from "@/lib/auth";
 
 /** GET /api/profile/[id] — get a single profile with stats */
 export async function GET(
@@ -49,7 +50,7 @@ export async function GET(
     const writingPayload = await buildWritingProgressPayload(profileId);
 
     // Normalise relation names for client consistency
-    const { knowledgeMastery, fieldJournal, ...rest } = profile;
+    const { knowledgeMastery, fieldJournal, passwordHash: _passwordHash, ...rest } = profile;
     return NextResponse.json({
       profile: {
         ...rest,
@@ -80,6 +81,15 @@ export async function PATCH(
     const allowedFields = ["weeklyGoal", "avatarColour", "mageName"];
     const updateData: Record<string, unknown> = {};
 
+    if (body.password !== undefined) {
+      const admin = await requireAdminSession();
+      if (!admin) return NextResponse.json({ error: "Admin access required" }, { status: 403 });
+      if (!isValidPassword(body.password)) {
+        return NextResponse.json({ error: "password must be at least 6 characters" }, { status: 400 });
+      }
+      updateData.passwordHash = await hashPassword(body.password);
+    }
+
     for (const field of allowedFields) {
       if (body[field] !== undefined) {
         updateData[field] = body[field];
@@ -89,6 +99,25 @@ export async function PATCH(
     const profile = await prisma.profile.update({
       where: { id: profileId },
       data: updateData,
+      select: {
+        id: true,
+        username: true,
+        isAdmin: true,
+        mageName: true,
+        avatarColour: true,
+        totalXP: true,
+        rank: true,
+        auraAlignment: true,
+        shadowScore: true,
+        weeklyGoal: true,
+        quillEnergy: true,
+        attrLogic: true,
+        attrInsight: true,
+        attrFocus: true,
+        attrCraft: true,
+        attrWisdom: true,
+        createdAt: true,
+      },
     });
 
     return NextResponse.json({ profile });
