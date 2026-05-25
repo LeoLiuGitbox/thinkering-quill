@@ -102,6 +102,35 @@ TURSO_AUTH_TOKEN="your-turso-token"
 
 `LIBSQL_AUTH_TOKEN` or `DATABASE_AUTH_TOKEN` can be used instead of `TURSO_AUTH_TOKEN`.
 
+To provision Turso, push the database variables to Vercel, apply migrations, and seed artifacts:
+
+```bash
+brew install tursodatabase/tap/turso
+npm i -g vercel
+turso auth login
+vercel login
+vercel link
+npm run db:setup:vercel
+```
+
+The script uses `thinkering-quill` as the Turso database name. Override it with:
+
+```bash
+TURSO_DATABASE_NAME="my-db-name" npm run db:setup:vercel
+```
+
+If you want the script to deploy production after setup:
+
+```bash
+RUN_VERCEL_DEPLOY=1 npm run db:setup:vercel
+```
+
+If the Turso database already has the schema, skip migrations:
+
+```bash
+SKIP_MIGRATIONS=1 npm run db:setup:vercel
+```
+
 ## Checks
 
 ```bash
