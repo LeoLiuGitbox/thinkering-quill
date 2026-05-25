@@ -1,12 +1,20 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { hashPassword, isValidPassword, normalizeUsername, requireAdminSession } from "@/lib/auth";
+import {
+  hashPassword,
+  isAuthRequired,
+  isValidPassword,
+  normalizeUsername,
+  requireAdminSession,
+} from "@/lib/auth";
 
 /** GET /api/profile — list all profiles */
 export async function GET() {
   try {
-    const admin = await requireAdminSession();
-    if (!admin) return NextResponse.json({ error: "Admin access required" }, { status: 403 });
+    if (isAuthRequired()) {
+      const admin = await requireAdminSession();
+      if (!admin) return NextResponse.json({ error: "Admin access required" }, { status: 403 });
+    }
 
     const profiles = await prisma.profile.findMany({
       orderBy: { createdAt: "asc" },
@@ -40,8 +48,10 @@ export async function GET() {
 /** POST /api/profile — create a new profile */
 export async function POST(request: NextRequest) {
   try {
-    const admin = await requireAdminSession();
-    if (!admin) return NextResponse.json({ error: "Admin access required" }, { status: 403 });
+    if (isAuthRequired()) {
+      const admin = await requireAdminSession();
+      if (!admin) return NextResponse.json({ error: "Admin access required" }, { status: 403 });
+    }
 
     const body = await request.json();
     const { mageName, avatarColour } = body;
@@ -51,18 +61,18 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "mageName is required" }, { status: 400 });
     }
 
-    if (!username) {
+    if (isAuthRequired() && !username) {
       return NextResponse.json({ error: "username is required" }, { status: 400 });
     }
 
-    if (!isValidPassword(body.password)) {
+    if (isAuthRequired() && !isValidPassword(body.password)) {
       return NextResponse.json({ error: "password must be at least 6 characters" }, { status: 400 });
     }
 
     const profile = await prisma.profile.create({
       data: {
-        username,
-        passwordHash: await hashPassword(body.password),
+        username: username || null,
+        passwordHash: isAuthRequired() ? await hashPassword(body.password) : null,
         isAdmin: false,
         mageName: mageName.trim(),
         avatarColour: avatarColour || "#B68A3A",

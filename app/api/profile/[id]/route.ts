@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { syncUnlockedArtifacts } from "@/lib/artifacts";
 import { buildWritingProgressPayload } from "@/lib/writingProgress";
-import { hashPassword, isValidPassword, requireAdminSession } from "@/lib/auth";
+import { hashPassword, isAuthRequired, isValidPassword, requireAdminSession } from "@/lib/auth";
 
 /** GET /api/profile/[id] — get a single profile with stats */
 export async function GET(
@@ -82,6 +82,10 @@ export async function PATCH(
     const updateData: Record<string, unknown> = {};
 
     if (body.password !== undefined) {
+      if (!isAuthRequired()) {
+        return NextResponse.json({ error: "Password login is disabled locally" }, { status: 400 });
+      }
+
       const admin = await requireAdminSession();
       if (!admin) return NextResponse.json({ error: "Admin access required" }, { status: 403 });
       if (!isValidPassword(body.password)) {

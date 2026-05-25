@@ -70,7 +70,6 @@ Create a local env file with at least:
 ```bash
 DATABASE_URL="file:./prisma/dev.db"
 OPENAI_API_KEY="your-openai-api-key"
-LEO_ADMIN_PASSWORD="change-this-admin-password"
 ```
 
 Start the local development server:
@@ -103,7 +102,10 @@ TURSO_AUTH_TOKEN="your-turso-token"
 
 `LIBSQL_AUTH_TOKEN` or `DATABASE_AUTH_TOKEN` can be used instead of `TURSO_AUTH_TOKEN`.
 
-The first `leo_admin` login is bootstrapped from `LEO_ADMIN_PASSWORD` or `ADMIN_INITIAL_PASSWORD`.
+Local development keeps the original profile picker and does not require username/password login.
+The public Vercel deployment requires username/password login.
+
+The first `leo_admin` login on Vercel is bootstrapped from `LEO_ADMIN_PASSWORD` or `ADMIN_INITIAL_PASSWORD`.
 After that, the admin password is stored as a database hash and can be changed from the admin login screen.
 Set the same bootstrap variable in Vercel before the first login:
 

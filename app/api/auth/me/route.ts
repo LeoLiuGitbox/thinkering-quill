@@ -1,9 +1,13 @@
 import { NextResponse } from "next/server";
-import { ensureAdminProfile, getAuthSession } from "@/lib/auth";
+import { ensureAdminProfile, getAuthSession, isAuthRequired } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 
 export async function GET() {
   try {
+    if (!isAuthRequired()) {
+      return NextResponse.json({ profile: null, authRequired: false });
+    }
+
     await ensureAdminProfile();
 
     const session = await getAuthSession();

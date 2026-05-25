@@ -1,12 +1,16 @@
 import crypto from "crypto";
 import { cookies } from "next/headers";
-import { prisma } from "@/lib/prisma";
+import { isManagedRuntime, isProductionBuildPhase } from "@/lib/databaseConfig";
 
 export const AUTH_COOKIE_NAME = "tq_session";
 export const ADMIN_USERNAME = "leo_admin";
 
 const SESSION_MAX_AGE_SECONDS = 60 * 60 * 24 * 14;
 const PASSWORD_KEY_LENGTH = 64;
+
+export function isAuthRequired() {
+  return isManagedRuntime() && !isProductionBuildPhase();
+}
 
 type SessionPayload = {
   profileId: number;
@@ -116,12 +120,18 @@ export async function getAuthSession() {
 }
 
 export async function requireAdminSession() {
+  if (!isAuthRequired()) {
+    return { profileId: 0, username: ADMIN_USERNAME, isAdmin: true, exp: Number.MAX_SAFE_INTEGER };
+  }
+
   const session = await getAuthSession();
   if (!session?.isAdmin || session.username !== ADMIN_USERNAME) return null;
   return session;
 }
 
 export async function ensureAdminProfile() {
+  const { prisma } = await import("@/lib/prisma");
+
   const existingAdmin = await prisma.profile.findFirst({
     where: { username: ADMIN_USERNAME, isAdmin: true },
   });
