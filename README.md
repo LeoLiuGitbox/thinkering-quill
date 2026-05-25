@@ -143,6 +143,18 @@ If the Turso database already has the schema, skip migrations:
 SKIP_MIGRATIONS=1 npm run db:setup:vercel
 ```
 
+To reset the `leo_admin` password in the configured database:
+
+```bash
+NEW_ADMIN_PASSWORD="new-password" npm run admin:reset-password
+```
+
+For Turso/Vercel production, run it with the production database credentials:
+
+```bash
+DATABASE_URL="libsql://your-database.turso.io" TURSO_AUTH_TOKEN="your-turso-token" NEW_ADMIN_PASSWORD="new-password" npm run admin:reset-password
+```
+
 ## Checks
 
 ```bash
