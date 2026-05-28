@@ -7,6 +7,11 @@ type MasteryLike = {
   masteryScore: number;
 };
 
+type WritingProgressLike = {
+  skillCode: string;
+  currentLevel: number;
+};
+
 type QuestSessionLike = {
   id: number;
   region: string;
@@ -25,6 +30,7 @@ type ProfileLike = {
   attrCraft: number;
   attrWisdom: number;
   knowledgeMasteries?: MasteryLike[];
+  writingSkillProgress?: WritingProgressLike[];
   questSessions?: QuestSessionLike[];
 };
 
@@ -251,6 +257,7 @@ function getSchoolStory(status: HallSchoolSummary["hallStatus"], stories: readon
 
 export function buildMageHallState(profile: ProfileLike, artifactSummary?: ArtifactSummaryLike | null): MageHallState {
   const knowledgeMasteries = profile.knowledgeMasteries ?? [];
+  const writingSkillProgress = profile.writingSkillProgress ?? [];
   const questSessions = profile.questSessions ?? [];
   const currentRank = getAscensionMeta((profile.rank as Rank) ?? "Novice Scribe");
   const currentRankIndex = getRankIndex(currentRank.rank);
@@ -271,11 +278,17 @@ export function buildMageHallState(profile: ProfileLike, artifactSummary?: Artif
 
   const schoolSummaries: HallSchoolSummary[] = SCHOOL_DEFS.map((school) => {
     const schoolItems =
-      school.code === "wisdom"
-        ? knowledgeMasteries
-        : knowledgeMasteries.filter((item) =>
-            school.prefixes.some((prefix) => item.knowledgePointCode.startsWith(prefix))
-          );
+      school.code === "craft"
+        ? writingSkillProgress.map((item) => ({
+            knowledgePointCode: item.skillCode,
+            masteryLevel: item.currentLevel,
+            masteryScore: item.currentLevel / 5,
+          }))
+        : school.code === "wisdom"
+          ? knowledgeMasteries
+          : knowledgeMasteries.filter((item) =>
+              school.prefixes.some((prefix) => item.knowledgePointCode.startsWith(prefix))
+            );
     const avgMastery = schoolItems.length > 0
       ? schoolItems.reduce((sum, item) => sum + item.masteryLevel, 0) / schoolItems.length
       : 0;

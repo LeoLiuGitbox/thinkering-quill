@@ -28,3 +28,11 @@ test("tournament review shows full missed-question context", () => {
   assert.doesNotMatch(page, /q\.questionText\.slice/);
   assert.doesNotMatch(page, /q\.explanation\.slice/);
 });
+
+test("mage hall craft mastery uses writing skill progress", () => {
+  const hall = read("lib/mageHall.ts");
+
+  assert.match(hall, /writingSkillProgress/);
+  assert.match(hall, /school\.code === "craft"/);
+  assert.match(hall, /masteryLevel: item\.currentLevel/);
+});

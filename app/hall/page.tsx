@@ -26,6 +26,10 @@ interface Profile {
     masteryLevel: number;
     masteryScore: number;
   }>;
+  writingSkillProgress?: Array<{
+    skillCode: string;
+    currentLevel: number;
+  }>;
   questSessions?: Array<{
     id: number;
     region: string;
