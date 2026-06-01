@@ -4,6 +4,7 @@ import { useEffect, useState, useRef, useCallback } from "react";
 import { useRouter, useParams } from "next/navigation";
 import Link from "next/link";
 import GameNav from "@/components/layout/GameNav";
+import MarkdownContext from "@/components/game/MarkdownContext";
 
 // ---------------------------------------------------------------------------
 // Types
@@ -590,12 +591,12 @@ export default function TournamentSessionPage() {
                 >
                   Writing Prompt
                 </p>
-                <p
-                  className="text-2xl leading-relaxed"
+                <MarkdownContext
+                  text={currentQuestion.questionText}
+                  baseFontSize="1.35rem"
+                  baseLineHeight={1.75}
                   style={{ color: "#EADFC8", fontFamily: "Georgia, serif" }}
-                >
-                  {currentQuestion.questionText}
-                </p>
+                />
               </div>
               <textarea
                 value={writingText}
@@ -665,12 +666,12 @@ export default function TournamentSessionPage() {
                 className="p-6 rounded-2xl mb-4"
                 style={{ background: "#1E2E5A", border: "1px solid #B68A3A44" }}
               >
-                <p
-                  className="text-2xl leading-relaxed"
+                <MarkdownContext
+                  text={currentQuestion.questionText}
+                  baseFontSize="1.35rem"
+                  baseLineHeight={1.75}
                   style={{ color: "#EADFC8", fontFamily: "Georgia, serif" }}
-                >
-                  {currentQuestion.questionText}
-                </p>
+                />
 
                 {/* Options */}
                 <div className="space-y-3 mt-6">

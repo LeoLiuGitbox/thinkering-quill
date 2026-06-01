@@ -7,10 +7,33 @@ const DIFFICULTY_GUIDANCE: Record<SessionDifficulty, string> = {
 };
 
 const DIFFICULTY_STEPS: Record<SessionDifficulty, string> = {
-  Apprentice: "1 reasoning step",
-  Journeyman: "exactly 2 reasoning steps",
-  Archmage: "3 or more reasoning steps, with at least one non-obvious sub-step",
+  Apprentice: "one unfamiliar stimulus with direct relationships and short calculations",
+  Journeyman: "unfamiliar stimulus material with two-step reasoning, cross-checking, or a mild twist",
+  Archmage: "dense ASET-style stimulus material with multi-step modelling, non-obvious structure, and tight distractors",
 };
+
+const STIMULUS_COMPLEXITY: Record<SessionDifficulty, string> = {
+  Apprentice:
+    "Use shorter stimulus packs and simpler displays, but every question must still depend on the shared material.",
+  Journeyman:
+    "Use medium-density stimulus packs with 2-3 related facts, labelled figures, tables, or rules that must be combined.",
+  Archmage:
+    "Use exam-grade stimulus packs: compact data displays, unfamiliar rules, maps/grids, layered visual information, or several related clues.",
+};
+
+function buildStimulusInstruction(difficulty: SessionDifficulty): string {
+  return `ASET STIMULUS STYLE (strict):
+- Every question must be based on a shared stimulus material, not a standalone school exercise.
+- Difficulty controls stimulus complexity only: ${STIMULUS_COMPLEXITY[difficulty]}
+- The student should first understand the unfamiliar material, then answer questions from it.
+- Do not generate isolated textbook prompts, standard drills, warmups, or questions solvable without the stimulus.
+- Keep the selected difficulty label, but make the surface format look like an ASET sample-test booklet.`;
+}
+
+function buildPackCountInstruction(totalCount: number, preferredQuestionsPerPack: number) {
+  const packCount = Math.max(1, Math.ceil(totalCount / preferredQuestionsPerPack));
+  return `Generate ${packCount} stimulus pack(s) with a total of exactly ${totalCount} question(s). Each pack should contain 2-4 related questions when possible.`;
+}
 
 // Per-knowledge-point authoring constraints grounded in real ASET question patterns
 const QR_KNOWLEDGE_POINT_NOTES = `
@@ -177,6 +200,9 @@ question by thinking carefully about the numbers. Design for this.
 
 QUESTION QUALITY RULES:
 - Each question requires REASONING, not arithmetic recall
+- Each question is based on a shared stimulus pack, as in the ASET sample test
+- A stimulus pack may be an unfamiliar rule system, gear/rotation display, comparison instrument,
+  tree diagram, map, table, grid, proportional diagram, chart, or compact data display
 - No calculators assumed — all arithmetic must be doable mentally or on scratch paper
 - Each question has EXACTLY 4 options (A, B, C, D)
 - Exactly ONE option is correct
@@ -185,7 +211,7 @@ QUESTION QUALITY RULES:
     • Distractor 2: Student uses the wrong operation on the correct numbers (e.g., adds instead of multiplies)
     • Distractor 3: Student makes the most common conceptual mistake for this topic (e.g., ignoring overlap in a Venn diagram)
 - Language: age-appropriate, clear, not condescending
-- Scenarios should be interesting — real-world, surprising, or slightly whimsical
+- Contexts may be real-world, science-like, invented systems, or light fantasy, but must feel like exam stimulus material
 
 OUTPUT: Valid JSON only. No markdown fences. No preamble.`;
 }
@@ -203,34 +229,49 @@ export function buildQRBatchPrompt(params: {
     ...challengeTopics.map((t) => `  - ${t.point.code} "${t.point.name}" → generate ${t.count} question(s) [CHALLENGE — new or weak area, slightly easier within this difficulty]`),
   ].join("\n");
 
-  return `Generate exactly ${totalCount} Quantitative Reasoning questions for an ASET/WA GATE Year 5 student.
+  return `${buildPackCountInstruction(totalCount, 3)} for Quantitative Reasoning.
 
 DIFFICULTY: ${DIFFICULTY_GUIDANCE[difficulty]}
-Each question must require ${DIFFICULTY_STEPS[difficulty]}.
+Stimulus expectation: ${DIFFICULTY_STEPS[difficulty]}.
+
+${buildStimulusInstruction(difficulty)}
 
 TOPIC ALLOCATION:
 ${topicList}
 
 ${QR_KNOWLEDGE_POINT_NOTES}
 
-SURPRISE INSTRUCTION: For 1–2 of the FAMILIAR questions, wrap the exact same reasoning in an
-unexpected or magical scenario (e.g., probability using dragon eggs instead of marbles, ratios
-using wizard potions instead of recipes). Same reasoning skill — delightful new context.
+ASET QR STIMULUS PACK TYPES:
+- Unfamiliar operator or rule system, like "a # b follows the same hidden operation rule".
+- Mechanical or cyclic model, like gears, rotating windows, toggled grids, or numbered discs.
+- Data display, like confusion matrices, instrument comparison tables, maps, population charts, or tree diagrams.
+- Constraint model, like compatibility grids, tournament rankings, Venn/set displays, or scheduling rules.
+- Spatial/measurement display, like compound lawns, map regions, coordinates, or transformed grids.
 
-OUTPUT FORMAT — a JSON array of exactly ${totalCount} objects:
+OUTPUT FORMAT — a JSON array of stimulus pack objects:
 [
   {
-    "questionText": "Full question text here",
-    "context": "Table, chart description, or scenario setup if needed (empty string if not needed)",
-    "options": ["A. ...", "B. ...", "C. ...", "D. ..."],
-    "correct": "A",
-    "explanation": "Step-by-step explanation of why the answer is correct. For QR-15 use numbered sub-steps. Name each distractor's error.",
-    "knowledgePointCode": "QR-02",
-    "estimatedReadTimeMs": 8000,
-    "difficulty": "${difficulty}"
+    "stimulusTitle": "Paper Clips",
+    "stimulusType": "comparison instrument | rule system | table | map | grid | tree diagram | chart",
+    "stimulusText": "Shared stimulus material. Use markdown tables, labelled figures, ASCII grids, or compact diagrams where useful.",
+    "questions": [
+      {
+        "questionText": "Question that can only be answered using the shared stimulus.",
+        "options": ["A. ...", "B. ...", "C. ...", "D. ..."],
+        "correct": "A",
+        "explanation": "Step-by-step explanation. Name the stimulus rule/evidence used and each distractor's error.",
+        "knowledgePointCode": "QR-02",
+        "estimatedReadTimeMs": 12000,
+        "difficulty": "${difficulty}"
+      }
+    ]
   }
 ]
 
+Hard constraints:
+- The nested questions across all packs must total exactly ${totalCount}.
+- Every question must require the stimulusText; no standalone questionText.
+- Each pack should test multiple related questions from the same material, like the ASET sample booklet.
 estimatedReadTimeMs guidance (time a 10-year-old needs to READ and understand, not solve):
 - Simple single-sentence question: 4000–6000ms
 - Question with a short scenario or 2–3 sentences: 6000–10000ms
@@ -244,6 +285,7 @@ You create visual pattern questions for Year 5 students (age 10–11).
 
 Abstract Reasoning tests the ability to recognise patterns and rules in sequences or grids of shapes.
 All questions are rendered as SVG grids — you output STRUCTURED DATA, not images.
+Match the ASET sample-test style: mostly "Next in Sequence" and "Complete the Pattern" questions.
 
 SHAPE VOCABULARY:
 - Shapes: "triangle" | "circle" | "square" | "pentagon" | "star" | "arrow" | "cross" | "empty"
@@ -253,6 +295,9 @@ SHAPE VOCABULARY:
 - Position (optional, AR-06 only): "N" | "NE" | "E" | "SE" | "S" | "SW" | "W" | "NW" | "C"
   Omit "position" entirely for all other KP types — it defaults to centre. Only include it when
   position is the changing attribute being tested.
+- Optional compound cells: include "elements" as an array of mini-shapes. Each element may have
+  shape, rotation, fill, size, position, count, layer, mark ("dot"|"ring"|"line"|"corner"), and color ("black"|"white"|"grey").
+  Compound cells should be used to create ASET-like multi-part visual stimuli.
 
 QUESTION TYPES:
 1. "sequence" — a row of exactly 4 cells forming a sequence; student picks what comes 5th (the answer)
@@ -260,7 +305,7 @@ QUESTION TYPES:
    - IMPORTANT: gridData must always contain exactly 4 cells. The ? is implied as the 5th.
 2. "pattern" — a 3×3 grid with one cell being {"shape":"empty","rotation":0,"fill":"outline","size":"small"} (the ? cell)
    - gridData: a 3×3 nested array; exactly one cell must be the empty placeholder
-3. "odd_one_out" — a row of exactly 4 cells; student picks which one breaks the rule
+3. "odd_one_out" — use only if the topic allocation specifically requires AR-08
    - CRITICAL RULE: Exactly 3 cells must follow an identical rule; exactly 1 cell breaks it.
    - NEVER make a 2-vs-2 split. Always 3 share the rule, 1 is the odd one out.
    - gridData: 1×4 array (one row of 4 cells)
@@ -274,7 +319,7 @@ QUESTION TYPES:
 QUALITY RULES:
 - Sequences must use exactly 4 cells (not 3, not 5)
 - Rules must be visually identifiable — never rely on counting pixels or invisible attributes
-- Good rules: rotation +90° clockwise each step, fill cycles solid→striped→outline→solid, size alternates large/small, count increases by 1 shape per cell
+- Good ASET rules: local movement, overlay/combination, shading/texture changes, rotation, reflection, fill, size, count, inside/outside marks, or multi-cell matrix rules
 - Each question should have exactly one valid answer; distractors should change just enough to be plausible
 
 OUTPUT: Valid JSON only. No markdown fences.`;
@@ -294,9 +339,9 @@ export function buildARBatchPrompt(params: {
   ].join("\n");
 
   const difficultyAttrRule = {
-    Apprentice: "Use SINGLE-ATTRIBUTE changes only (rotation OR fill OR size OR count — not combined). One clear rule per question.",
-    Journeyman: "Use TWO-ATTRIBUTE changes (e.g., rotation + fill changing simultaneously). The rule must be discoverable within 30 seconds.",
-    Archmage: "Use THREE-ATTRIBUTE simultaneous changes (AR-09), or use analogy type (AR-10). The rule should require careful analysis.",
+    Apprentice: "Use simple ASET visual stimuli: one main rule plus one confirming clue.",
+    Journeyman: "Use medium ASET visual stimuli: two coordinated attributes or a row/column matrix relationship.",
+    Archmage: "Use dense ASET visual stimuli: multi-element cells, overlays, movement plus shading, or matrix relationships that require careful cross-checking.",
   }[difficulty];
 
   return `Generate exactly ${totalCount} Abstract Reasoning questions for ASET/WA GATE Year 5.
@@ -304,12 +349,13 @@ export function buildARBatchPrompt(params: {
 DIFFICULTY: ${difficulty}
 ${difficultyAttrRule}
 
+${buildStimulusInstruction(difficulty)}
+
 QUESTION TYPE DISTRIBUTION (strictly enforce across this batch):
-- "pattern" (3×3 matrix) must be ≥ 50% of questions — this is the dominant GATE/ASET format.
-- "sequence" ≤ 30% of questions.
-- "odd_one_out" + "analogy" combined ≤ 20% of questions.
-- Exception: if ALL KPs in this batch are AR-08, use "odd_one_out" exclusively.
-             If ALL KPs are AR-10, use "analogy" exclusively.
+- "pattern" (3×3 matrix / complete the pattern) must be 55–70% of questions.
+- "sequence" (next in sequence) must be 30–45% of questions.
+- Use "odd_one_out" only when AR-08 is explicitly allocated; use "analogy" only when AR-10 is explicitly allocated.
+- Do not produce a batch dominated by odd-one-out or analogy.
 
 3×3 PATTERN RULES (for all "pattern" type questions):
 - The rule must be discoverable by reading EACH ROW independently, then confirmed by column.
@@ -327,9 +373,9 @@ TOPIC NOTES:
 - AR-05 (Count changes): Number of shapes per cell increases or decreases by 1 each step.
 - AR-06 (Position changes): A shape moves between compass positions within a cell. Use the "position" field ("N","NE","E","SE","S","SW","W","NW","C"). Shape moves clockwise or anticlockwise by 1–2 compass steps per transition. ALWAYS include "position" in ALL gridData cells and ALL option cells for AR-06 questions. Do NOT use "position" in other question types.
 - AR-07 (Combination rules): "pattern" type. Cell in rightmost column = visual combination of left two columns' shapes.
-- AR-08 (Odd-one-out): "odd_one_out" type. Exactly 3 share a rule, 1 breaks it. Never 2-vs-2.
-- AR-09 (Multi-attribute): "sequence" or "pattern" type. Track 3 attributes simultaneously.
-- AR-10 (Analogy): "analogy" type ONLY. gridData is [[A,B],[C,empty]]. Transformation A→B must also map C→D.
+- AR-08 (Odd-one-out): only when allocated. Exactly 3 share a rule, 1 breaks it. Never 2-vs-2.
+- AR-09 (Multi-attribute): "sequence" or "pattern" type. Track 3 attributes simultaneously, preferably using compound cells.
+- AR-10 (Analogy): only when allocated. gridData is [[A,B],[C,empty]]. Transformation A→B must also map C→D.
 
 ${AR_KNOWLEDGE_POINT_NOTES}
 
@@ -357,6 +403,7 @@ OUTPUT FORMAT — a JSON array of exactly ${totalCount} objects:
 ]
 
 For "pattern" (3×3 grid): gridData is a 3×3 nested array ([[row0], [row1], [row2]]) where one cell is {"shape":"empty","rotation":0,"fill":"outline","size":"small"} marking the ? cell.
+For compound cells: either use the simple shape/fill fields, or include "elements" to show multiple marks/shapes inside one cell.
 For "odd_one_out": gridData is [[cell, cell, cell, cell]] (1 row of 4 cells). options lists all 4 cells. correct is "A"/"B"/"C"/"D" indicating which is odd.
 For "analogy": gridData is [[A, B], [C, {"shape":"empty","rotation":0,"fill":"outline","size":"small"}]].
 estimatedReadTimeMs for AR: 10000–20000 (these take time to visually process; use 15000–20000 for AR-09/AR-10).`;
@@ -367,19 +414,19 @@ export function buildRCSystemPrompt(): string {
 You create reading passages and questions for Year 5 students (age 10–11).
 
 PASSAGE RULES:
-- 200–400 words per passage
-- Genre variety — rotate across ALL 8 text types across sessions:
+- 200–450 words per stimulus set, or compact visual/text material with labels
+- Genre variety — rotate across ASET sample-test style stimulus materials:
     1. Narrative fiction
     2. Non-fiction / informational
     3. Persuasive / opinion piece
     4. Poetry
-    5. Interview / dialogue / script
-    6. Historical text
-    7. Autobiographical
-    8. Cartoon / visual described in words
-- Can include embedded data for RC-06 (tables, lists of facts)
+    5. Response lists / opinion snippets
+    6. Historical maps or timelines
+    7. Quotations
+    8. Diagram, chart, figure, cartoon, or visual material described in words
+- Can include embedded data for RC-06 (tables, labelled figures, maps, lists of facts)
 - Age-appropriate vocabulary with 2–3 challenging words that can be inferred from context
-- Engaging topics: nature, science, history, adventure, sport, animals, technology, biography
+- Use line numbers or labelled figures/responses where useful, like the ASET sample booklet
 
 5-STEP ACTIVE READING APPROACH (inform how questions are sequenced and calibrated):
   (1) Questions are read first — ensure each question can be targeted before reading the whole passage
@@ -398,6 +445,9 @@ QUESTION RULES:
 - Each question targets a specific RC knowledge point
 - 4 options (A–D), exactly one correct
 - EVERY passage must include exactly 1 RC-03 inference question
+- Every question must include "evidenceQuotes": 1–3 short exact phrases or sentences from the passage
+  that a student should mark before answering. For RC-03, evidenceQuotes are the clues that support the
+  inference, NOT a sentence that states the answer directly.
 
 RC-03 INFERENCE — CRITICAL RULE:
   The correct answer to an RC-03 question must NOT be stated anywhere in the passage.
@@ -466,9 +516,11 @@ export function buildRCBatchPrompt(params: {
   questionsPerPassage: number;
   difficulty: SessionDifficulty;
   knowledgePointMix: KnowledgePoint[];
+  targetQuestionCount?: number;
 }): string {
-  const { passageCount, questionsPerPassage, difficulty, knowledgePointMix } = params;
+  const { passageCount, questionsPerPassage, difficulty, knowledgePointMix, targetQuestionCount } = params;
   const kpList = knowledgePointMix.map((kp) => `${kp.code}: ${kp.name}`).join(", ");
+  const totalQuestionTarget = targetQuestionCount ?? passageCount * questionsPerPassage;
 
   const genreInstruction = passageCount >= 3
     ? `GENRE DISTRIBUTION (required for ${passageCount} passages):
@@ -478,10 +530,12 @@ export function buildRCBatchPrompt(params: {
   - Vary genres — do not repeat the same genre twice in a batch`
     : `GENRE: Choose a varied genre (fiction, non-fiction, poetry, or drama). Include an embedded table if RC-06 is in the knowledge point mix.`;
 
-  return `Generate ${passageCount} reading passage(s) with ${questionsPerPassage} questions each for ASET Year 5.
+  return `${buildPackCountInstruction(totalQuestionTarget, questionsPerPassage)} for Reading Comprehension.
 
 DIFFICULTY: ${DIFFICULTY_GUIDANCE[difficulty]}
 TARGET KNOWLEDGE POINTS: ${kpList}
+
+${buildStimulusInstruction(difficulty)}
 
 ${genreInstruction}
 
@@ -491,18 +545,25 @@ If the batch knowledge point mix includes RC-07, the passage must be narrative f
 If the batch knowledge point mix includes RC-09, the passage must be of type "cartoon" (describe visually in prose).
 RC-08 (sequence/chronology) may appear in any text type that has a clear event order.
 
-OUTPUT FORMAT — a JSON array of ${passageCount} passage objects:
+ASET RC STIMULUS SET TYPES:
+- Novel extract with line numbers and tone/inference questions.
+- Informational article with a photo caption or labelled figure.
+- Chart/table/diagram page with relationship-between-figures questions.
+- Response list, quotations, map/timeline, or visual literacy/cartoon material.
+
+OUTPUT FORMAT — a JSON array of stimulus set objects:
 [
   {
-    "passageTitle": "The Migration",
-    "passageType": "non-fiction",
-    "passageText": "Full passage text here. For poetry use \\n for line breaks. For tables use | separators.",
+    "stimulusTitle": "The Migration",
+    "stimulusType": "non-fiction | novel extract | response list | figure/chart | map/timeline | quotations",
+    "stimulusText": "Full stimulus material here. Use line numbers, response labels, figure labels, markdown tables, or compact diagrams where useful.",
     "questions": [
       {
         "questionText": "What can we infer about the whale's behaviour during winter?",
         "options": ["A. ...", "B. ...", "C. ...", "D. ..."],
         "correct": "B",
         "explanation": "The passage states X and Y, from which we can deduce B. Option A is a true fact from the passage but answers a different question. Option C is contradicted by the passage when it says Z.",
+        "evidenceQuotes": ["exact clue phrase from the passage", "second exact clue if needed"],
         "knowledgePointCode": "RC-03",
         "estimatedReadTimeMs": 25000
       }
@@ -510,5 +571,9 @@ OUTPUT FORMAT — a JSON array of ${passageCount} passage objects:
   }
 ]
 
+Hard constraints:
+- The nested questions across all stimulus sets must total exactly ${totalQuestionTarget}.
+- Every question must rely on the shared stimulusText.
+- Keep evidenceQuotes exact and short so Guided Reading can mark related information.
 estimatedReadTimeMs for RC: 15000–35000 (includes passage reading time for first question; 8000–15000 for follow-up questions on the same passage).`;
 }

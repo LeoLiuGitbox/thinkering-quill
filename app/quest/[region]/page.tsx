@@ -76,7 +76,7 @@ export default function QuestHubPage() {
     label: ALL_KNOWLEDGE_POINTS.find((point) => point.code === item.knowledgePointCode)?.name ?? item.knowledgePointCode,
   }));
 
-  function startQuest(focusKnowledgePointCodes?: string[]) {
+  function startQuest(focusKnowledgePointCodes?: string[], mode: "quest" | "guided_reading" = "quest") {
     // Store session params for the play page
     sessionStorage.setItem("questParams", JSON.stringify({
       profileId: profile.id,
@@ -84,6 +84,8 @@ export default function QuestHubPage() {
       sessionLength,
       difficulty,
       focusKnowledgePointCodes,
+      mode,
+      guidedReading: mode === "guided_reading",
     }));
     router.push(`/quest/${encodeURIComponent(region)}/play`);
   }
@@ -130,6 +132,31 @@ export default function QuestHubPage() {
             ⏱ {meta.pace}
           </p>
         </div>
+
+        {region === "Lake of Reflection" && (
+          <div
+            className="p-6 rounded-2xl mb-8"
+            style={{ background: "#16213B", border: "1px solid #6BA3D655" }}
+          >
+            <h3 className="text-sm uppercase tracking-widest mb-2" style={{ color: "#6BA3D6" }}>
+              Guided Reading
+            </h3>
+            <p className="text-sm mb-4" style={{ color: "#EADFC8", opacity: 0.78, lineHeight: 1.7 }}>
+              Train the reading process slowly: read the question first, mark the related information in the passage, then answer from your evidence. Evidence earns more sparks than the final answer.
+            </p>
+            <button
+              onClick={() => startQuest(undefined, "guided_reading")}
+              className="w-full py-3 rounded-xl font-bold transition-all duration-200 hover:scale-[1.02]"
+              style={{
+                background: "linear-gradient(135deg, #6BA3D6, #A8D4F0)",
+                color: "#0F1C3F",
+                fontFamily: "Georgia, serif",
+              }}
+            >
+              Start Guided Reading
+            </button>
+          </div>
+        )}
 
         {/* Session Config */}
         <div

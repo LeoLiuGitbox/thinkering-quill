@@ -189,6 +189,16 @@ MVP unlocks regions 1–5 and the Tower. The Shadow Vault appears only when Shad
 | RC-05 | Text structure & organisation |
 | RC-06 | Table / diagram / chart comprehension |
 
+### Guided Reading Training Mode
+
+Reading Comprehension should support a training mode for children who find normal timed reading too difficult. This mode teaches the process before expecting speed:
+
+1. **Read the questions first** — understand what information is being hunted.
+2. **Mark related information in the passage** — select the sentence, phrase, row, or clue that supports the answer.
+3. **Answer using the marked information** — choose the MCQ answer only after evidence is selected.
+
+In Guided Reading, finding the relevant information is more important than the final answer. Rewards and feedback should therefore weight evidence selection more heavily than answer correctness. The goal is to train active reading: children learn to connect each answer to text evidence instead of guessing from memory or general impression.
+
 ---
 
 ## 8a. ExamSuccess Subject Pedagogy
@@ -571,6 +581,15 @@ All practice sessions pre-generate every question before the student begins. No 
 2. Loading screen: *"Preparing your challenges…"* — Claude generates all questions in one API call using the 80/20 topic mix
 3. First question displayed immediately
 
+### ASET Stimulus-Style Generation
+Quest and Tower QR/AR/RC questions are generated from **stimulus material**, not standalone school-style drills.
+
+- **QR** uses unfamiliar rule systems, data displays, maps, grids, instruments, proportional diagrams, and constraint models. One stimulus may support 2-4 related questions.
+- **AR** primarily uses ASET-style next-in-sequence and complete-the-pattern visual stimuli, including compound cells with multiple shapes, marks, shading, movement, and overlays.
+- **RC** uses stimulus sets such as novel extracts, informational articles, response lists, charts, timelines, maps, quotations, and visual-literacy materials.
+- Difficulty labels control stimulus complexity only: Apprentice is shorter/directer, Journeyman adds cross-checking, and Archmage uses denser multi-step stimulus material.
+- Challenge or weak-topic focus must not create ordinary warmup questions; every question must require reading or modelling the stimulus.
+
 ### In-Session Navigation
 ```
 [← Previous]   Question 3 of 10   [Skip ⚑]   [Next →]
@@ -829,7 +848,9 @@ This is **narrative consequence**, not moral judgment. The system never says "yo
 Mirrors the real ASET experience:
 
 - Choose which tests to include (default: all 4, in official order)
-- Full mode (official counts/times) or Abbreviated mode (half questions, half time)
+- Full mode (official counts/times) or Practice mode (half questions, half time)
+- Practice mode is adaptive by weak-topic focus only: it should target the child's lowest-mastery or unseen QR/AR/RC knowledge points while preserving tournament-grade ASET difficulty
+- Practice mode must not become an easier Apprentice-style quiz; easier training belongs in Quest modes and Guided Reading
 - All questions generated in one batch before any timer starts
 - Per-section countdown: gold → amber at 5 min → crimson at 2 min
 - Crystal navigator: filled = answered, empty = unanswered, flagged = skipped

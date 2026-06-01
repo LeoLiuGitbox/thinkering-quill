@@ -5,8 +5,6 @@ import { buildSessionAllocation, hashQuestion } from "@/lib/session";
 import {
   buildQRSystemPrompt,
   buildQRBatchPrompt,
-  buildARSystemPrompt,
-  buildARBatchPrompt,
   buildRCSystemPrompt,
   buildRCBatchPrompt,
 } from "@/lib/prompts/mcq";
@@ -18,11 +16,11 @@ import {
   REGION_TO_SUBJECT,
   RC_KNOWLEDGE_POINTS,
 } from "@/types/game";
-import { PAPER_FOLDING_QUESTIONS } from "@/lib/staticQuestions/paperFolding";
 import { TopicAllocation } from "@/lib/session";
 import { getDefaultMicroSkillCode } from "@/lib/knowledge/microSkills";
 import { validateQuestQuestions } from "@/lib/aiValidation";
 import { writeQuestLog } from "@/lib/challengeLog";
+import { generateARQuestions } from "@/lib/ar/generateARQuestions";
 
 function getString(question: Record<string, unknown>, key: string) {
   const value = question[key];
@@ -42,10 +40,37 @@ function getQuestionOptions(question: Record<string, unknown>) {
 
 function getVisualData(question: Record<string, unknown>) {
   const visual: Record<string, unknown> = {};
-  for (const key of ["gridData", "options_ar", "staticSvg", "optionSvgs", "type", "isStatic"]) {
+  for (const key of ["gridData", "options_ar", "staticSvg", "optionSvgs", "type", "isStatic", "evidenceQuotes", "stimulusType"]) {
     if (question[key] !== undefined) visual[key] = question[key];
   }
   return Object.keys(visual).length > 0 ? JSON.stringify(visual) : null;
+}
+
+function flattenStimulusPacks(raw: unknown[], sessionLength: number) {
+  const flat: unknown[] = [];
+
+  for (const item of raw) {
+    const pack = item as Record<string, unknown>;
+    if (!Array.isArray(pack.questions)) {
+      flat.push(item);
+      continue;
+    }
+
+    const stimulusText = getString(pack, "stimulusText") || getString(pack, "passageText");
+    const stimulusTitle = getString(pack, "stimulusTitle") || getString(pack, "passageTitle");
+    const stimulusType = getString(pack, "stimulusType") || getString(pack, "passageType");
+
+    for (const q of pack.questions) {
+      flat.push({
+        ...(q as object),
+        context: stimulusText,
+        passageTitle: stimulusTitle,
+        stimulusType,
+      });
+    }
+  }
+
+  return flat.slice(0, sessionLength);
 }
 
 function buildTargetedAllocation(params: {
@@ -148,7 +173,7 @@ export async function POST(request: NextRequest) {
     // Generate questions via Claude
     let systemPrompt: string;
     let userPrompt: string;
-    let questions: unknown[];
+    let questions: unknown[] | undefined;
 
     if (subject === "QR") {
       systemPrompt = buildQRSystemPrompt();
@@ -159,8 +184,9 @@ export async function POST(request: NextRequest) {
         totalCount: sessionLength,
       });
     } else if (subject === "AR") {
-      systemPrompt = buildARSystemPrompt();
-      userPrompt = buildARBatchPrompt({
+      systemPrompt = "Deterministic local AR template engine: ASET-style sequence and complete-the-pattern visual questions.";
+      userPrompt = "Generated locally from topic allocation; no AI prompt is used for AR visual rules.";
+      questions = generateARQuestions({
         familiarTopics: familiar,
         challengeTopics: challenge,
         totalCount: sessionLength,
@@ -176,12 +202,17 @@ export async function POST(request: NextRequest) {
         questionsPerPassage: Math.min(4, sessionLength),
         difficulty,
         knowledgePointMix,
+        targetQuestionCount: sessionLength,
       });
     }
 
-    const raw = await chat(systemPrompt, userPrompt, 8192);
+    if (!questions) {
+      const raw = await chat(systemPrompt, userPrompt, 8192);
+      questions = parseJSON<unknown[]>(raw);
+    }
+
     questions = validateQuestQuestions(
-      parseJSON<unknown[]>(raw),
+      questions,
       subject as "QR" | "AR" | "RC"
     ) as unknown[];
 
@@ -213,36 +244,11 @@ export async function POST(request: NextRequest) {
         return question;
       });
 
-      // Inject 1 static paper folding question at Archmage difficulty
-      // (replaces a generated question to keep total count correct)
-      if (difficulty === "Archmage" && questions.length > 1) {
-        const staticQ = PAPER_FOLDING_QUESTIONS[
-          Math.floor(Math.random() * PAPER_FOLDING_QUESTIONS.length)
-        ];
-        // Replace the last question with the static one
-        questions = [...questions.slice(0, -1), staticQ];
-      }
     }
 
-    // For RC, flatten passages → questions
-    if (subject === "RC") {
-      const passages = questions as Array<{
-        passageTitle: string;
-        passageText: string;
-        passageType: string;
-        questions: unknown[];
-      }>;
-      const flat: unknown[] = [];
-      for (const p of passages) {
-        for (const q of p.questions) {
-          flat.push({
-            ...(q as object),
-            context: p.passageText,
-            passageTitle: p.passageTitle,
-          });
-        }
-      }
-      questions = flat.slice(0, sessionLength);
+    // For QR/RC, flatten stimulus packs → individual persisted questions.
+    if (subject === "QR" || subject === "RC") {
+      questions = flattenStimulusPacks(questions, sessionLength);
     }
 
     const preparedQuestions = questions.map((q, questionIndex) => {

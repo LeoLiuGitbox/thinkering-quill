@@ -173,6 +173,10 @@ export interface ARCell {
   size: "small" | "large";
   count?: number;            // for multi-element cells (AR-05)
   position?: "N" | "NE" | "E" | "SE" | "S" | "SW" | "W" | "NW" | "C"; // compass position (AR-06)
+  mark?: "dot" | "ring" | "line" | "corner";
+  color?: "black" | "white" | "grey";
+  layer?: number;
+  elements?: ARCell[];        // compound ASET-style cells with multiple marks/shapes
 }
 
 // ─── Session ──────────────────────────────────────────────────────────────────

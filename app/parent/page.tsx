@@ -41,6 +41,39 @@ interface IntegrityReport {
   details: string[];
 }
 
+interface QuestDifficultyBreakdown {
+  difficulty: string;
+  questCount: number;
+}
+
+interface QuestKnowledgePointRow {
+  region: string;
+  difficulty: string;
+  knowledgePointCode: string;
+  knowledgePointLabel: string;
+  questionCount: number;
+  correctCount: number;
+  accuracyPct: number;
+}
+
+interface QuestRegionDifficultyRow {
+  region: string;
+  regionLabel: string;
+  difficulty: string;
+  questCount: number;
+  questionCount: number;
+  correctCount: number;
+  accuracyPct: number;
+}
+
+interface QuestStatistics {
+  totalCompletedQuests: number;
+  totalStartedQuests: number;
+  difficultyBreakdown: QuestDifficultyBreakdown[];
+  regionDifficultyRows: QuestRegionDifficultyRow[];
+  knowledgePointRows: QuestKnowledgePointRow[];
+}
+
 interface ProfileSummary {
   id: number;
   mageName: string;
@@ -60,6 +93,7 @@ interface ProfileSummary {
   knowledgeMasteries: KnowledgeMastery[];
   recentActivity: DailyActivity[];
   integrityReport: IntegrityReport;
+  questStatistics: QuestStatistics;
 }
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
@@ -94,6 +128,16 @@ function getAuraInfo(alignment: string): {
 
 function getWeeklyXP(activity: DailyActivity[]): number {
   return activity.reduce((sum, d) => sum + d.sparksEarned, 0);
+}
+
+function getQuestQuestionTotals(statistics: QuestStatistics) {
+  return statistics.knowledgePointRows.reduce(
+    (totals, row) => ({
+      questionCount: totals.questionCount + row.questionCount,
+      correctCount: totals.correctCount + row.correctCount,
+    }),
+    { questionCount: 0, correctCount: 0 }
+  );
 }
 
 // masteryLevel 1–5 maps to labels
@@ -219,6 +263,76 @@ function AccuracyBar({
       <p className="text-xs mt-0.5" style={{ color: "#EADFC8", opacity: 0.5 }}>
         {correct} correct / {total} attempts
       </p>
+    </div>
+  );
+}
+
+function accuracyColour(pct: number) {
+  return pct >= 80
+    ? "#4ADE80"
+    : pct >= 60
+      ? "#E7C777"
+      : pct >= 40
+        ? "#F59E0B"
+        : "#F87171";
+}
+
+function QuestStatisticsSummary({
+  statistics,
+  profileId,
+}: {
+  statistics: QuestStatistics;
+  profileId: number;
+}) {
+  if (statistics.totalStartedQuests === 0) {
+    return (
+      <p className="text-sm" style={{ color: "#EADFC8", opacity: 0.5 }}>
+        No quest data yet.
+      </p>
+    );
+  }
+
+  return (
+    <div className="space-y-4">
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+        <div className="p-4 rounded-xl" style={{ background: "#1E2E5A" }}>
+          <p className="text-xs uppercase tracking-widest mb-1" style={{ color: "#B68A3A" }}>
+            Started
+          </p>
+          <p className="text-2xl font-bold" style={{ color: "#E7C777" }}>
+            {statistics.totalStartedQuests}
+          </p>
+        </div>
+        <div className="p-4 rounded-xl" style={{ background: "#1E2E5A" }}>
+          <p className="text-xs uppercase tracking-widest mb-1" style={{ color: "#B68A3A" }}>
+            Completed
+          </p>
+          <p className="text-2xl font-bold" style={{ color: "#E7C777" }}>
+            {statistics.totalCompletedQuests}
+          </p>
+        </div>
+        {statistics.difficultyBreakdown.map((item) => (
+          <div
+            key={item.difficulty}
+            className="p-4 rounded-xl"
+            style={{ background: "#1E2E5A", border: "1px solid #B68A3A22" }}
+          >
+            <p className="text-xs uppercase tracking-widest mb-1" style={{ color: "#B68A3A" }}>
+              {item.difficulty}
+            </p>
+            <p className="text-2xl font-bold" style={{ color: "#EADFC8" }}>
+              {item.questCount}
+            </p>
+          </div>
+        ))}
+      </div>
+      <Link
+        href={`/parent/report/${profileId}`}
+        className="block rounded-xl px-4 py-3 text-sm font-semibold text-center"
+        style={{ background: "#0F1C3F", border: "1px solid #6BA3D655", color: "#A8D4F0" }}
+      >
+        Open compact quest statistics table
+      </Link>
     </div>
   );
 }
@@ -461,6 +575,17 @@ function ProfileDetailPanel({
         )}
       </div>
 
+      {/* Quest statistics */}
+      <div>
+        <h4
+          className="text-sm uppercase tracking-widest mb-4"
+          style={{ color: "#B68A3A" }}
+        >
+          Quest Statistics
+        </h4>
+        <QuestStatisticsSummary statistics={profile.questStatistics} profileId={profile.id} />
+      </div>
+
       {/* Weekly sparkline */}
       <div>
         <SparklineBar activity={profile.recentActivity} />
@@ -574,6 +699,11 @@ function ProfileCard({
 }) {
   const aura = getAuraInfo(profile.auraAlignment);
   const weeklyXP = getWeeklyXP(profile.recentActivity);
+  const questTotals = getQuestQuestionTotals(profile.questStatistics);
+  const questAccuracy =
+    questTotals.questionCount > 0
+      ? Math.round((questTotals.correctCount / questTotals.questionCount) * 100)
+      : 0;
 
   return (
     <div
@@ -639,6 +769,41 @@ function ProfileCard({
             ✦ Total XP
           </p>
         </div>
+        <div
+          className="p-3 rounded-xl text-center"
+          style={{ background: "#0F1C3F", border: "1px solid #2E5A8E44" }}
+        >
+          <p
+            className="text-xl font-bold"
+            style={{ color: "#A8D4F0" }}
+          >
+            {profile.questStatistics.totalCompletedQuests}
+          </p>
+          <p className="text-xs mt-0.5" style={{ color: "#EADFC8", opacity: 0.6 }}>
+            Quests done
+          </p>
+        </div>
+        <div
+          className="p-3 rounded-xl text-center"
+          style={{ background: "#0F1C3F", border: "1px solid #2E5A8E44" }}
+        >
+          <p
+            className="text-xl font-bold"
+            style={{ color: questTotals.questionCount > 0 ? accuracyColour(questAccuracy) : "#EADFC8" }}
+          >
+            {questTotals.questionCount > 0 ? `${questAccuracy}%` : "—"}
+          </p>
+          <p className="text-xs mt-0.5" style={{ color: "#EADFC8", opacity: 0.6 }}>
+            Quest accuracy
+          </p>
+        </div>
+      </div>
+
+      <div
+        className="mb-4 rounded-xl px-3 py-2 text-xs"
+        style={{ background: "#16213B", border: "1px solid #2E5A8E44", color: "#EADFC8" }}
+      >
+        Started {profile.questStatistics.totalStartedQuests} quests · Answered {questTotals.questionCount} quest questions
       </div>
 
       {/* Aura badge */}
@@ -838,7 +1003,14 @@ export default function ParentDashboardPage() {
         const res = await fetch("/api/parent");
         if (!res.ok) throw new Error("Failed to load profiles");
         const data = await res.json();
-        setProfiles(data.profiles ?? []);
+        const loadedProfiles = data.profiles ?? [];
+        setProfiles(loadedProfiles);
+        const firstProfileWithQuestData = loadedProfiles.find(
+          (profile: ProfileSummary) => profile.questStatistics?.totalStartedQuests > 0
+        );
+        if (firstProfileWithQuestData) {
+          setExpandedId(firstProfileWithQuestData.id);
+        }
       } catch (err) {
         setError("Could not load dashboard data. Please refresh.");
         console.error(err);

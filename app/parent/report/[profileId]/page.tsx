@@ -41,6 +41,22 @@ interface IntegrityReport {
   details: string[];
 }
 
+interface QuestRegionDifficultyRow {
+  region: string;
+  regionLabel: string;
+  difficulty: string;
+  questCount: number;
+  questionCount: number;
+  correctCount: number;
+  accuracyPct: number;
+}
+
+interface QuestStatistics {
+  totalCompletedQuests: number;
+  totalStartedQuests: number;
+  regionDifficultyRows: QuestRegionDifficultyRow[];
+}
+
 interface ProfileReport {
   id: number;
   mageName: string;
@@ -60,6 +76,7 @@ interface ProfileReport {
   knowledgeMasteries: KnowledgeMastery[];
   recentActivity: DailyActivity[];
   integrityReport: IntegrityReport;
+  questStatistics: QuestStatistics;
   writingSkillProgress: WritingProgressSnapshot[];
   writingReport: WritingReport;
   revisionRate: number;
@@ -113,6 +130,77 @@ function getWeeklySessions(activity: DailyActivity[]) {
 function formatDate(value: string | null) {
   if (!value) return "Not yet practised";
   return new Date(value).toLocaleDateString("en-AU");
+}
+
+function reportAccuracyColour(pct: number) {
+  return pct >= 80 ? "#27824a" : pct >= 60 ? "#9a6b12" : pct >= 40 ? "#b45309" : "#b91c1c";
+}
+
+function CompactQuestStatisticsTable({ statistics }: { statistics: QuestStatistics }) {
+  if (!statistics || statistics.totalStartedQuests === 0) {
+    return (
+      <p className="text-sm" style={{ color: "#6b7280" }}>
+        No quest data available yet.
+      </p>
+    );
+  }
+
+  if (statistics.regionDifficultyRows.length === 0) {
+    return (
+      <div className="rounded-2xl p-4" style={{ background: "#f7f2e8", border: "1px solid #e5d7bf" }}>
+        <p className="text-sm font-semibold mb-1" style={{ color: "#5b4631" }}>
+          {statistics.totalStartedQuests} quest{statistics.totalStartedQuests === 1 ? "" : "s"} started
+        </p>
+        <p className="text-sm" style={{ color: "#6b7280" }}>
+          The compact table will appear after completed quests have saved answers.
+        </p>
+      </div>
+    );
+  }
+
+  return (
+    <div className="overflow-x-auto rounded-2xl" style={{ border: "1px solid #e5d7bf" }}>
+      <table className="w-full text-sm">
+        <thead style={{ background: "#f7f2e8" }}>
+          <tr>
+            {["Region", "Difficulty", "Quest Count", "Average Accuracy Rate"].map((heading) => (
+              <th
+                key={heading}
+                className="px-4 py-3 text-left whitespace-nowrap"
+                style={{ color: "#9a7b53", fontWeight: 700 }}
+              >
+                {heading}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {statistics.regionDifficultyRows.map((row) => (
+            <tr
+              key={`${row.region}-${row.difficulty}`}
+              style={{ borderTop: "1px solid #e5d7bf" }}
+            >
+              <td className="px-4 py-3 font-semibold" style={{ color: "#5b4631" }}>
+                {row.regionLabel}
+              </td>
+              <td className="px-4 py-3" style={{ color: "#4b5563" }}>
+                {row.difficulty}
+              </td>
+              <td className="px-4 py-3" style={{ color: "#4b5563" }}>
+                {row.questCount}
+              </td>
+              <td
+                className="px-4 py-3 font-bold"
+                style={{ color: reportAccuracyColour(row.accuracyPct) }}
+              >
+                {row.accuracyPct}%
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
 }
 
 export default function ParentReportPage() {
@@ -346,6 +434,13 @@ export default function ParentReportPage() {
                   );
                 })}
               </div>
+            </div>
+
+            <div className="mt-6">
+              <h3 className="text-sm uppercase tracking-[0.2em] mb-3" style={{ color: "#9a7b53" }}>
+                Quest Statistics
+              </h3>
+              <CompactQuestStatisticsTable statistics={profile.questStatistics} />
             </div>
           </section>
 

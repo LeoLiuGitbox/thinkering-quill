@@ -124,11 +124,16 @@ const SHAPE_EMOJI: Record<string, string> = {
 function cellToString(cell: unknown): string {
   if (!cell || typeof cell !== "object") return "·";
   const c = cell as Record<string, unknown>;
+  if (Array.isArray(c.elements) && c.elements.length > 0) {
+    return c.elements.map(cellToString).join(" + ");
+  }
   const shape = SHAPE_EMOJI[String(c.shape || "empty")] || "·";
   const fill = c.fill ? String(c.fill).slice(0, 3) : "";
   const rot = c.rotation !== undefined ? `${c.rotation}°` : "";
   const size = c.size ? String(c.size).slice(0, 2) : "";
-  return `${shape} ${fill} ${rot} ${size}`.trim();
+  const mark = c.mark ? ` ${String(c.mark)}` : "";
+  const color = c.color ? ` ${String(c.color)}` : "";
+  return `${shape} ${fill} ${rot} ${size}${mark}${color}`.trim();
 }
 
 function formatARGrid(gridData: unknown[][], type?: string): string {

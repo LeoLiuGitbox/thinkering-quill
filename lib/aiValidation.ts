@@ -26,15 +26,15 @@ export function validateQuestQuestions(raw: unknown, subject: "QR" | "AR" | "RC"
       throw new Error(`Question ${index + 1} must be an object`);
     }
 
-    if (subject === "RC" && Array.isArray(item.questions)) {
-      if (!hasString(item, "passageText")) {
-        throw new Error(`Reading passage ${index + 1} is missing passageText`);
+    if ((subject === "QR" || subject === "RC") && Array.isArray(item.questions)) {
+      if (!hasString(item, "stimulusText") && !hasString(item, "passageText")) {
+        throw new Error(`${subject} stimulus pack ${index + 1} is missing stimulusText`);
       }
       item.questions.forEach((question, questionIndex) => {
         if (!isRecord(question)) {
-          throw new Error(`Reading question ${index + 1}.${questionIndex + 1} must be an object`);
+          throw new Error(`${subject} question ${index + 1}.${questionIndex + 1} must be an object`);
         }
-        validateSingleQuestion(question, `Reading question ${index + 1}.${questionIndex + 1}`);
+        validateSingleQuestion(question, `${subject} question ${index + 1}.${questionIndex + 1}`);
       });
       return;
     }

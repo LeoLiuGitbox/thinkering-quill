@@ -7,6 +7,10 @@ interface ARCell {
   size: "small" | "large";
   count?: number;
   position?: "N" | "NE" | "E" | "SE" | "S" | "SW" | "W" | "NW" | "C";
+  mark?: "dot" | "ring" | "line" | "corner";
+  color?: "black" | "white" | "grey";
+  layer?: number;
+  elements?: ARCell[];
 }
 
 interface ARGridViewProps {
@@ -78,7 +82,7 @@ function ARCellSVG({ cell, cellSize, cellIndex }: { cell: ARCell; cellSize: numb
   const stripeSize = cellSize < 56 ? 3 : 4;
   const strokeWidth = cellSize < 56 ? 2.5 : 1.5;
 
-  if (cell.shape === "empty") {
+  if (cell.shape === "empty" && !cell.elements?.length) {
     return (
       <svg width={cellSize} height={cellSize} viewBox={`0 0 ${cellSize} ${cellSize}`}>
         <text
@@ -86,11 +90,122 @@ function ARCellSVG({ cell, cellSize, cellIndex }: { cell: ARCell; cellSize: numb
           y={cy + 5}
           textAnchor="middle"
           fontSize={cellSize * 0.5}
-          fill="#B68A3A"
+          fill="#111827"
           fontWeight="bold"
         >
           ?
         </text>
+      </svg>
+    );
+  }
+
+  function colourFor(item: ARCell) {
+    if (item.color === "black") return "#111827";
+    if (item.color === "white") return "#FFFFFF";
+    if (item.color === "grey") return "#737373";
+    return "#111827";
+  }
+
+  function renderMark(item: ARCell, scx: number, scy: number, markIndex: number) {
+    const markColor = item.fill === "outline" ? "#111827" : "#FFFFFF";
+    const key = `mark-${markIndex}`;
+    if (item.mark === "dot") {
+      return <circle key={key} cx={scx} cy={scy} r={cellSize * 0.035} fill={markColor} />;
+    }
+    if (item.mark === "ring") {
+      return <circle key={key} cx={scx} cy={scy} r={cellSize * 0.08} fill="none" stroke={markColor} strokeWidth="2" />;
+    }
+    if (item.mark === "line") {
+      return <line key={key} x1={scx - cellSize * 0.12} y1={scy} x2={scx + cellSize * 0.12} y2={scy} stroke={markColor} strokeWidth="2" />;
+    }
+    if (item.mark === "corner") {
+      return (
+        <path
+          key={key}
+          d={`M ${scx - cellSize * 0.1} ${scy - cellSize * 0.1} H ${scx + cellSize * 0.04} V ${scy + cellSize * 0.04}`}
+          fill="none"
+          stroke={markColor}
+          strokeWidth="2"
+        />
+      );
+    }
+    return null;
+  }
+
+  function renderCellShape(item: ARCell, itemIndex: number) {
+    if (item.shape === "empty") return null;
+
+    // Compass position offset — shape centre shifts but rotation pivots at cell centre
+    const { dx, dy } = getCompassOffset(item.position, cellSize);
+    const shapeCx = cx + dx;
+    const shapeCy = cy + dy;
+
+    // Count > 1: render multiple shapes; scale down so they fit
+    const count = item.count && item.count > 1 ? item.count : 1;
+    const baseR = cellSize * (item.size === "large" ? 0.36 : 0.22) * (count > 1 ? 0.65 : 1);
+    const spacing = baseR * 0.8;
+    const vOffset = baseR * 0.6;
+
+    let shapeCentres: Array<[number, number]>;
+    if (count === 3) {
+      shapeCentres = [
+        [shapeCx - spacing, shapeCy + vOffset],
+        [shapeCx + spacing, shapeCy + vOffset],
+        [shapeCx,           shapeCy - vOffset],
+      ];
+    } else if (count === 2) {
+      shapeCentres = [
+        [shapeCx - spacing, shapeCy],
+        [shapeCx + spacing, shapeCy],
+      ];
+    } else {
+      shapeCentres = [[shapeCx, shapeCy]];
+    }
+
+    const itemPatternId = `stripes-${cellIndex}-${itemIndex}-${item.fill}`;
+    let itemFill = colourFor(item);
+    const itemStroke = colourFor(item);
+
+    if (item.fill === "outline") {
+      itemFill = "none";
+    } else if (item.fill === "striped") {
+      itemFill = `url(#${itemPatternId})`;
+    }
+
+    return (
+      <g key={`element-${itemIndex}`}>
+        {item.fill === "striped" && (
+          <defs>
+            <pattern id={itemPatternId} patternUnits="userSpaceOnUse" width={stripeSize} height={stripeSize}>
+              <line x1="0" y1="0" x2={stripeSize} y2={stripeSize} stroke={colourFor(item)} strokeWidth="1.5" />
+            </pattern>
+          </defs>
+        )}
+        {shapeCentres.map(([scx, scy], idx) => {
+          const path = getShapePath(item.shape, scx, scy, baseR);
+          return (
+            <g key={idx} transform={`rotate(${item.rotation ?? 0}, ${cx}, ${cy})`}>
+              <path d={path} fill={itemFill} stroke={itemStroke} strokeWidth={strokeWidth} />
+              {renderMark(item, scx, scy, idx)}
+            </g>
+          );
+        })}
+      </g>
+    );
+  }
+
+  if (cell.elements?.length) {
+    const elements = [...cell.elements].sort((a, b) => (a.layer ?? 0) - (b.layer ?? 0));
+    return (
+      <svg width={cellSize} height={cellSize} viewBox={`0 0 ${cellSize} ${cellSize}`}>
+        <defs>
+          <clipPath id={clipId}>
+            <rect x={0} y={0} width={cellSize} height={cellSize} />
+          </clipPath>
+        </defs>
+        <g clipPath={`url(#${clipId})`}>
+          {elements.map((item, idx) => renderCellShape(item, idx))}
+        </g>
       </svg>
     );
   }
@@ -123,8 +238,8 @@ function ARCellSVG({ cell, cellSize, cellIndex }: { cell: ARCell; cellSize: numb
     shapeCentres = [[shapeCx, shapeCy]];
   }
 
-  let fillColor = "#EADFC8";
-  const strokeColor = "#EADFC8";
+  let fillColor = colourFor(cell);
+  const strokeColor = colourFor(cell);
 
   if (cell.fill === "outline") {
     fillColor = "none";
@@ -144,7 +259,7 @@ function ARCellSVG({ cell, cellSize, cellIndex }: { cell: ARCell; cellSize: numb
         </clipPath>
         {cell.fill === "striped" && (
           <pattern id={patternId} patternUnits="userSpaceOnUse" width={stripeSize} height={stripeSize}>
-            <line x1="0" y1="0" x2={stripeSize} y2={stripeSize} stroke="#EADFC8" strokeWidth="1.5" />
+            <line x1="0" y1="0" x2={stripeSize} y2={stripeSize} stroke="#111827" strokeWidth="1.5" />
           </pattern>
         )}
       </defs>
@@ -171,8 +286,9 @@ function CellBox({ cell, cellSize, cellIndex }: { cell: ARCell; cellSize: number
       style={{
         width: cellSize,
         height: cellSize,
-        background: "#1E2E5A",
-        border: "1px solid #B68A3A44",
+        background: "#F8F4EA",
+        border: "2px solid #1F2937",
+        borderRadius: "4px",
       }}
     >
       <ARCellSVG cell={cell} cellSize={cellSize - 8} cellIndex={cellIndex} />
@@ -181,8 +297,8 @@ function CellBox({ cell, cellSize, cellIndex }: { cell: ARCell; cellSize: number
 }
 
 export default function ARGridView({ gridData, type, size = "normal" }: ARGridViewProps) {
-  const cellSize = size === "small" ? 48 : 72;
-  const gap = size === "small" ? 3 : 5;
+  const cellSize = size === "small" ? 70 : 82;
+  const gap = size === "small" ? 4 : 6;
 
   if (!gridData || gridData.length === 0) return null;
 
@@ -190,8 +306,8 @@ export default function ARGridView({ gridData, type, size = "normal" }: ARGridVi
     const row = gridData.flat();
     return (
       <div
-        className="flex items-center justify-center gap-1 p-3 rounded-xl"
-        style={{ background: "#0F1C3F", border: "1px solid #B68A3A33" }}
+        className="inline-flex items-center justify-center p-3"
+        style={{ background: "#F3F4F6", border: "2px solid #1F2937", borderRadius: "6px", gap }}
       >
         {row.map((cell, i) => (
           <CellBox key={i} cell={cell} cellSize={cellSize} cellIndex={i} />
@@ -203,8 +319,8 @@ export default function ARGridView({ gridData, type, size = "normal" }: ARGridVi
   if (type === "pattern") {
     return (
       <div
-        className="p-3 rounded-xl inline-block"
-        style={{ background: "#0F1C3F", border: "1px solid #B68A3A33" }}
+        className="p-3 inline-block"
+        style={{ background: "#F3F4F6", border: "2px solid #1F2937", borderRadius: "6px" }}
       >
         <div
           style={{
@@ -225,8 +341,8 @@ export default function ARGridView({ gridData, type, size = "normal" }: ARGridVi
     const row = gridData.flat();
     return (
       <div
-        className="flex items-center justify-center gap-2 p-3 rounded-xl"
-        style={{ background: "#0F1C3F", border: "1px solid #B68A3A33" }}
+        className="inline-flex items-center justify-center p-3"
+        style={{ background: "#F3F4F6", border: "2px solid #1F2937", borderRadius: "6px", gap }}
       >
         {row.map((cell, i) => (
           <CellBox key={i} cell={cell} cellSize={cellSize} cellIndex={i} />
@@ -244,21 +360,21 @@ export default function ARGridView({ gridData, type, size = "normal" }: ARGridVi
 
     return (
       <div
-        className="p-4 rounded-xl inline-block"
-        style={{ background: "#0F1C3F", border: "1px solid #B68A3A33" }}
+        className="p-4 inline-block"
+        style={{ background: "#F3F4F6", border: "2px solid #1F2937", borderRadius: "6px" }}
       >
         {/* Row 0: A : B */}
         <div className="flex items-center justify-center gap-2">
           <CellBox cell={row0[0]} cellSize={analogyCellSize} cellIndex={0} />
-          <span style={{ color: "#B68A3A", fontSize: 22, fontWeight: "bold", lineHeight: 1 }}>:</span>
+          <span style={{ color: "#111827", fontSize: 22, fontWeight: "bold", lineHeight: 1 }}>:</span>
           <CellBox cell={row0[1]} cellSize={analogyCellSize} cellIndex={1} />
         </div>
         {/* Horizontal divider */}
-        <div style={{ height: 1, background: "#B68A3A44", margin: "8px 0" }} />
+        <div style={{ height: 2, background: "#1F2937", margin: "8px 0" }} />
         {/* Row 1: C : ? */}
         <div className="flex items-center justify-center gap-2">
           <CellBox cell={row1[0]} cellSize={analogyCellSize} cellIndex={2} />
-          <span style={{ color: "#B68A3A", fontSize: 22, fontWeight: "bold", lineHeight: 1 }}>:</span>
+          <span style={{ color: "#111827", fontSize: 22, fontWeight: "bold", lineHeight: 1 }}>:</span>
           <CellBox cell={row1[1]} cellSize={analogyCellSize} cellIndex={3} />
         </div>
       </div>
