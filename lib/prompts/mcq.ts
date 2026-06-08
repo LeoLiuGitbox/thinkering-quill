@@ -423,8 +423,8 @@ PASSAGE RULES:
     5. Response lists / opinion snippets
     6. Historical maps or timelines
     7. Quotations
-    8. Diagram, chart, figure, cartoon, or visual material described in words
-- Can include embedded data for RC-06 (tables, labelled figures, maps, lists of facts)
+    8. Diagram, chart, cartoon, or visual material described completely in words
+- Can include embedded data for RC-06 (tables, text-described diagrams, maps, lists of facts)
 - Age-appropriate vocabulary with 2–3 challenging words that can be inferred from context
 - Use line numbers or labelled figures/responses where useful, like the ASET sample booklet
 
@@ -496,6 +496,8 @@ RC-08 SEQUENCE & CHRONOLOGY:
 RC-09 CARTOON & VISUAL LITERACY:
   Only applicable when passageType is "cartoon" — describe the cartoon scene in prose in passageText
   (since no actual image is embedded). Include: what is drawn, labels, sizes, positioning, expressions.
+  Do NOT write "Figure 1:" or imply that an image exists. Use "Scene description:" and fully describe all
+  visible details that the student needs to answer. The student must not need an unseen picture.
   Core techniques to test: symbolism (an object represents a bigger idea), exaggeration (size/proportion
   conveys importance), labels (explicit text clarifies meaning), irony (gap between image and caption/reality).
   Question formats: "What does the [object] in the cartoon represent?",
@@ -548,15 +550,15 @@ RC-08 (sequence/chronology) may appear in any text type that has a clear event o
 ASET RC STIMULUS SET TYPES:
 - Novel extract with line numbers and tone/inference questions.
 - Informational article with a photo caption or labelled figure.
-- Chart/table/diagram page with relationship-between-figures questions.
+- Chart/table/diagram page with relationship-between-displays questions.
 - Response list, quotations, map/timeline, or visual literacy/cartoon material.
 
 OUTPUT FORMAT — a JSON array of stimulus set objects:
 [
   {
     "stimulusTitle": "The Migration",
-    "stimulusType": "non-fiction | novel extract | response list | figure/chart | map/timeline | quotations",
-    "stimulusText": "Full stimulus material here. Use line numbers, response labels, figure labels, markdown tables, or compact diagrams where useful.",
+    "stimulusType": "non-fiction | novel extract | response list | chart/table | map/timeline | quotations | cartoon",
+    "stimulusText": "Full stimulus material here. Use line numbers, response labels, markdown tables, compact diagrams, or Scene description: text for cartoons. Do not use Figure 1 unless an actual image will be rendered.",
     "questions": [
       {
         "questionText": "What can we infer about the whale's behaviour during winter?",
@@ -575,5 +577,7 @@ Hard constraints:
 - The nested questions across all stimulus sets must total exactly ${totalQuestionTarget}.
 - Every question must rely on the shared stimulusText.
 - Keep evidenceQuotes exact and short so Guided Reading can mark related information.
+- Do not output fake image placeholders such as "Figure 1: a cartoon..." because the app will not render an image.
+  For cartoon/visual literacy, write "Scene description:" followed by a complete prose description.
 estimatedReadTimeMs for RC: 15000–35000 (includes passage reading time for first question; 8000–15000 for follow-up questions on the same passage).`;
 }

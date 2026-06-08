@@ -19,8 +19,10 @@ import {
 import { TopicAllocation } from "@/lib/session";
 import { getDefaultMicroSkillCode } from "@/lib/knowledge/microSkills";
 import { validateQuestQuestions } from "@/lib/aiValidation";
+import { preflightQuestQuestions } from "@/lib/questionPreflight";
 import { writeQuestLog } from "@/lib/challengeLog";
 import { generateARQuestions } from "@/lib/ar/generateARQuestions";
+import { generateQRQuestions } from "@/lib/qr/generateQRQuestions";
 
 function getString(question: Record<string, unknown>, key: string) {
   const value = question[key];
@@ -40,7 +42,7 @@ function getQuestionOptions(question: Record<string, unknown>) {
 
 function getVisualData(question: Record<string, unknown>) {
   const visual: Record<string, unknown> = {};
-  for (const key of ["gridData", "options_ar", "staticSvg", "optionSvgs", "type", "isStatic", "evidenceQuotes", "stimulusType"]) {
+  for (const key of ["gridData", "options_ar", "staticSvg", "optionSvgs", "type", "isStatic", "evidenceQuotes", "stimulusType", "stimulus", "metadata"]) {
     if (question[key] !== undefined) visual[key] = question[key];
   }
   return Object.keys(visual).length > 0 ? JSON.stringify(visual) : null;
@@ -56,7 +58,9 @@ function flattenStimulusPacks(raw: unknown[], sessionLength: number) {
       continue;
     }
 
-    const stimulusText = getString(pack, "stimulusText") || getString(pack, "passageText");
+    const stimulusText = sanitizeStimulusText(
+      getString(pack, "stimulusText") || getString(pack, "passageText")
+    );
     const stimulusTitle = getString(pack, "stimulusTitle") || getString(pack, "passageTitle");
     const stimulusType = getString(pack, "stimulusType") || getString(pack, "passageType");
 
@@ -71,6 +75,12 @@ function flattenStimulusPacks(raw: unknown[], sessionLength: number) {
   }
 
   return flat.slice(0, sessionLength);
+}
+
+function sanitizeStimulusText(text: string) {
+  return text
+    .replace(/^Figure\s+\d+\s*:\s*/gim, "Scene description: ")
+    .replace(/^Figure\s+\d+\s*[—-]\s*/gim, "Scene description: ");
 }
 
 function buildTargetedAllocation(params: {
@@ -176,12 +186,14 @@ export async function POST(request: NextRequest) {
     let questions: unknown[] | undefined;
 
     if (subject === "QR") {
-      systemPrompt = buildQRSystemPrompt();
-      userPrompt = buildQRBatchPrompt({
+      systemPrompt = "Deterministic QR rule engine: structured stimulus, solver-backed answers, generated distractors.";
+      userPrompt = "Generated locally from topic allocation; no AI prompt is used for QR facts, options, or correct answers.";
+      questions = generateQRQuestions({
         familiarTopics: familiar,
         challengeTopics: challenge,
-        difficulty,
         totalCount: sessionLength,
+        difficulty,
+        seed: `${profileId}-${Date.now()}-${Math.random()}`,
       });
     } else if (subject === "AR") {
       systemPrompt = "Deterministic local AR template engine: ASET-style sequence and complete-the-pattern visual questions.";
@@ -191,6 +203,7 @@ export async function POST(request: NextRequest) {
         challengeTopics: challenge,
         totalCount: sessionLength,
         difficulty,
+        seed: `${profileId}-${Date.now()}-${Math.random()}`,
       });
     } else {
       // RC
@@ -250,6 +263,11 @@ export async function POST(request: NextRequest) {
     if (subject === "QR" || subject === "RC") {
       questions = flattenStimulusPacks(questions, sessionLength);
     }
+
+    questions = await preflightQuestQuestions(
+      questions,
+      subject as "QR" | "AR" | "RC"
+    ) as unknown[];
 
     const preparedQuestions = questions.map((q, questionIndex) => {
       const question = q as Record<string, unknown>;
@@ -341,6 +359,10 @@ export async function POST(request: NextRequest) {
           ? (question.gridData as unknown[][])
           : undefined,
         type: typeof question.type === "string" ? question.type : undefined,
+        metadata:
+          typeof question.metadata === "object" && question.metadata !== null
+            ? question.metadata
+            : undefined,
         correct: typeof question.correct === "string" ? question.correct : "",
         explanation:
           typeof question.explanation === "string" ? question.explanation : "",

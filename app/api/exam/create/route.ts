@@ -7,7 +7,12 @@ import {
   KnowledgePointCode,
   QR_KNOWLEDGE_POINTS,
   RC_KNOWLEDGE_POINTS,
+  SessionDifficulty,
 } from "@/types/game";
+import { generateARQuestions } from "@/lib/ar/generateARQuestions";
+import { generateQRQuestions } from "@/lib/qr/generateQRQuestions";
+import { GeneratedQuestion, stableStringify } from "@/lib/structuredQuestions";
+import { TopicAllocation as SessionTopicAllocation } from "@/lib/session";
 
 const SECTION_CONFIG: Record<
   string,
@@ -63,6 +68,19 @@ type TopicAllocation = {
   point: KnowledgePoint;
   count: number;
   emphasis: "balanced" | "weak_focus";
+};
+
+type ARCellLike = {
+  shape?: unknown;
+  rotation?: unknown;
+  fill?: unknown;
+  size?: unknown;
+  count?: unknown;
+  position?: unknown;
+  mark?: unknown;
+  color?: unknown;
+  layer?: unknown;
+  elements?: unknown;
 };
 
 const SUBJECT_CODE_BY_NAME: Record<string, SubjectCode | "CW"> = {
@@ -185,6 +203,96 @@ function normalizeQuestions(rawQuestions: MCQQuestion[], count: number, subjectC
       estimatedReadTimeMs: question.estimatedReadTimeMs || 15000,
     };
   });
+}
+
+function toSessionAllocations(allocations: TopicAllocation[]) {
+  const converted: SessionTopicAllocation[] = allocations.map((allocation) => ({
+    point: allocation.point,
+    count: allocation.count,
+    isFamiliar: allocation.emphasis === "balanced",
+  }));
+
+  return {
+    familiarTopics: converted.filter((allocation) => allocation.isFamiliar),
+    challengeTopics: converted.filter((allocation) => !allocation.isFamiliar),
+  };
+}
+
+function describeARCell(value: unknown): string {
+  if (!value || typeof value !== "object") return stableStringify(value);
+  const cell = value as ARCellLike;
+  if (Array.isArray(cell.elements)) {
+    return `compound(${cell.elements.map(describeARCell).join(" + ")})`;
+  }
+  const parts = [
+    cell.shape,
+    cell.fill,
+    cell.size,
+    cell.position ? `pos ${cell.position}` : null,
+    cell.rotation !== undefined ? `rot ${cell.rotation}` : null,
+    cell.count !== undefined ? `count ${cell.count}` : null,
+    cell.color ? `color ${cell.color}` : null,
+    cell.mark ? `mark ${cell.mark}` : null,
+    cell.layer ? `layer ${cell.layer}` : null,
+  ].filter(Boolean);
+  return parts.join(", ");
+}
+
+function formatARGrid(gridData: unknown[][] | undefined) {
+  if (!gridData?.length) return "";
+  return gridData
+    .map((row, rowIndex) => `Row ${rowIndex + 1}: ${row.map(describeARCell).join(" | ")}`)
+    .join("\n");
+}
+
+function metadataLine(question: GeneratedQuestion) {
+  return `${question.metadata.generatorId}/${question.metadata.ruleId}/${question.metadata.signature}`;
+}
+
+function generatedToExamQuestion(question: GeneratedQuestion, subjectCode: SubjectCode): MCQQuestion {
+  const options = question.options.map((option, index) => normalizeOption(
+    subjectCode === "AR" ? describeARCell(option) : option,
+    index
+  ));
+  const context =
+    subjectCode === "AR"
+      ? formatARGrid(question.gridData)
+      : [question.context, question.questionText].filter(Boolean).join("\n\n");
+  const questionText =
+    subjectCode === "AR"
+      ? `${context}\n\nQuestion: ${question.questionText}`
+      : context;
+  const audit = metadataLine(question);
+
+  return {
+    questionText,
+    options,
+    correct: question.correct,
+    explanation: `${question.explanation}\n\nGenerator: ${audit}`,
+    topic: question.knowledgePointCode,
+    difficulty: "tournament",
+    estimatedReadTimeMs: question.estimatedReadTimeMs,
+    knowledgePointCode: String(question.knowledgePointCode),
+  };
+}
+
+function generateDeterministicExamQuestions(params: {
+  subjectCode: "QR" | "AR";
+  profileId: number;
+  count: number;
+  mode: ExamMode;
+  sectionIndex: number;
+  allocations: TopicAllocation[];
+}) {
+  const topics = toSessionAllocations(params.allocations);
+  const difficulty: SessionDifficulty = "Archmage";
+  const seed = `exam-${params.profileId}-${params.subjectCode}-${params.mode}-${params.sectionIndex}-${Date.now()}-${Math.random()}`;
+  const questions =
+    params.subjectCode === "AR"
+      ? generateARQuestions({ ...topics, totalCount: params.count, difficulty, seed })
+      : generateQRQuestions({ ...topics, totalCount: params.count, difficulty, seed });
+
+  return questions.map((question) => generatedToExamQuestion(question, params.subjectCode));
 }
 
 function buildExamPrompt(params: {
@@ -320,6 +428,7 @@ export async function POST(request: NextRequest) {
         correctAnswer: string;
         explanation: string;
         topic: string;
+        knowledgePointCode?: string;
         difficulty: string;
         sectionIndex: number;
         questionIndex: number;
@@ -347,6 +456,7 @@ export async function POST(request: NextRequest) {
           correctAnswer: "",
           explanation: prompt.imageDescription || "",
           topic: `section_${sectionIndex}_CW_Writing`,
+          knowledgePointCode: "CW-Writing",
           difficulty: `section:${sectionIndex};mode:${mode};level:tournament`,
           sectionIndex,
           questionIndex: globalQuestionIndex++,
@@ -357,13 +467,23 @@ export async function POST(request: NextRequest) {
             ? buildWeakTopicAllocation({ subjectCode, count, masteryMap })
             : buildBalancedAllocation(subjectCode, count);
 
-        const questions = await generateMCQQuestions({
-          subject,
-          subjectCode,
-          count,
-          mode,
-          allocations,
-        });
+        const questions =
+          subjectCode === "QR" || subjectCode === "AR"
+            ? generateDeterministicExamQuestions({
+                subjectCode,
+                profileId,
+                count,
+                mode,
+                sectionIndex,
+                allocations,
+              })
+            : await generateMCQQuestions({
+                subject,
+                subjectCode,
+                count,
+                mode,
+                allocations,
+              });
 
         for (let qi = 0; qi < questions.length; qi++) {
           const q = questions[qi];
@@ -373,6 +493,7 @@ export async function POST(request: NextRequest) {
             correctAnswer: q.correct,
             explanation: q.explanation,
             topic: `section_${sectionIndex}_${subjectCode}_${q.topic}_${qi + 1}`,
+            knowledgePointCode: q.knowledgePointCode,
             difficulty: `section:${sectionIndex};mode:${mode};level:tournament`,
             sectionIndex,
             questionIndex: globalQuestionIndex++,
@@ -406,6 +527,7 @@ export async function POST(request: NextRequest) {
           optionsJson: q.optionsJson,
           correctAnswer: q.correctAnswer,
           explanation: q.explanation,
+          knowledgePointCode: q.knowledgePointCode,
           topic: q.topic,
           difficulty: q.difficulty,
         },

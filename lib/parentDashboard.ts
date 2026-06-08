@@ -94,6 +94,65 @@ const KNOWLEDGE_POINT_LABELS = new Map(
   ALL_KNOWLEDGE_POINTS.map((point) => [point.code, point.name])
 );
 
+const REGION_LABELS: Record<string, string> = {
+  "Clocktower of Logic": "QR",
+  "Forest of Patterns": "AR",
+  "Lake of Reflection": "RC",
+};
+
+const PERTH_DATE_FORMATTER = new Intl.DateTimeFormat("en-AU", {
+  timeZone: "Australia/Perth",
+  year: "numeric",
+  month: "2-digit",
+  day: "2-digit",
+});
+
+function perthDateParts(date: Date) {
+  const parts = Object.fromEntries(
+    PERTH_DATE_FORMATTER.formatToParts(date).map((part) => [part.type, part.value])
+  );
+
+  return {
+    year: Number(parts.year),
+    month: Number(parts.month),
+    day: Number(parts.day),
+  };
+}
+
+function formatDateKey(date: Date) {
+  return date.toISOString().slice(0, 10);
+}
+
+function getPerthWeekStart(date: Date) {
+  const { year, month, day } = perthDateParts(date);
+  const perthMiddayUtc = new Date(Date.UTC(year, month - 1, day, 12));
+  const dayOfWeek = perthMiddayUtc.getUTCDay();
+  const daysSinceMonday = (dayOfWeek + 6) % 7;
+  perthMiddayUtc.setUTCDate(perthMiddayUtc.getUTCDate() - daysSinceMonday);
+
+  return formatDateKey(perthMiddayUtc);
+}
+
+function buildWeekLabel(weekStart: string) {
+  const date = new Date(`${weekStart}T12:00:00Z`);
+  return date.toLocaleDateString("en-AU", {
+    timeZone: "Australia/Perth",
+    day: "2-digit",
+    month: "short",
+  });
+}
+
+function getRecentWeekStarts(weekCount: number) {
+  const currentWeek = getPerthWeekStart(new Date());
+  const cursor = new Date(`${currentWeek}T12:00:00Z`);
+
+  return Array.from({ length: weekCount }, (_, index) => {
+    const week = new Date(cursor);
+    week.setUTCDate(cursor.getUTCDate() - index * 7);
+    return formatDateKey(week);
+  });
+}
+
 function buildQuestStatistics(profile: any) {
   const completedQuestSessions = profile.questSessions.filter(
     (session: any) => session.status === "completed"
@@ -113,11 +172,22 @@ function buildQuestStatistics(profile: any) {
     }
   >();
 
-  const regionLabels: Record<string, string> = {
-    "Clocktower of Logic": "QR",
-    "Forest of Patterns": "AR",
-    "Lake of Reflection": "RC",
-  };
+  const recentWeekStarts = new Set(getRecentWeekStarts(8));
+  const weeklyMap = new Map<
+    string,
+    {
+      weekStart: string;
+      weekLabel: string;
+      region: string;
+      regionLabel: string;
+      difficulty: string;
+      questCount: number;
+      questionCount: number;
+      correctCount: number;
+      accuracyPct: number;
+      accuracyDeltaPct: number | null;
+    }
+  >();
 
   for (const session of completedQuestSessions) {
     difficultyCounts.set(
@@ -130,7 +200,7 @@ function buildQuestStatistics(profile: any) {
       regionDifficultyMap.get(key) ??
       {
         region: session.region,
-        regionLabel: regionLabels[session.region] ?? session.region,
+        regionLabel: REGION_LABELS[session.region] ?? session.region,
         difficulty: session.difficulty,
         questCount: 0,
         questionCount: 0,
@@ -145,6 +215,33 @@ function buildQuestStatistics(profile: any) {
       (existing.correctCount / Math.max(existing.questionCount, 1)) * 100
     );
     regionDifficultyMap.set(key, existing);
+
+    const weekStart = getPerthWeekStart(session.completedAt ?? session.startedAt);
+    if (recentWeekStarts.has(weekStart)) {
+      const weeklyKey = `${weekStart}|${session.region}|${session.difficulty}`;
+      const weekly =
+        weeklyMap.get(weeklyKey) ??
+        {
+          weekStart,
+          weekLabel: buildWeekLabel(weekStart),
+          region: session.region,
+          regionLabel: REGION_LABELS[session.region] ?? session.region,
+          difficulty: session.difficulty,
+          questCount: 0,
+          questionCount: 0,
+          correctCount: 0,
+          accuracyPct: 0,
+          accuracyDeltaPct: null,
+        };
+
+      weekly.questCount += 1;
+      weekly.questionCount += session.questionCount;
+      weekly.correctCount += session.correctCount;
+      weekly.accuracyPct = Math.round(
+        (weekly.correctCount / Math.max(weekly.questionCount, 1)) * 100
+      );
+      weeklyMap.set(weeklyKey, weekly);
+    }
   }
 
   const groupMap = new Map<
@@ -185,6 +282,27 @@ function buildQuestStatistics(profile: any) {
     groupMap.set(key, existing);
   }
 
+  const weeklyRowsAscending = Array.from(weeklyMap.values()).sort((a, b) => {
+    if (a.weekStart !== b.weekStart) return a.weekStart.localeCompare(b.weekStart);
+    if (a.regionLabel !== b.regionLabel) return a.regionLabel.localeCompare(b.regionLabel);
+    return a.difficulty.localeCompare(b.difficulty);
+  });
+  const previousAccuracyByGroup = new Map<string, number>();
+
+  for (const row of weeklyRowsAscending) {
+    const groupKey = `${row.region}|${row.difficulty}`;
+    const previousAccuracy = previousAccuracyByGroup.get(groupKey);
+    row.accuracyDeltaPct =
+      previousAccuracy === undefined ? null : row.accuracyPct - previousAccuracy;
+    previousAccuracyByGroup.set(groupKey, row.accuracyPct);
+  }
+
+  const weeklyRows = weeklyRowsAscending.sort((a, b) => {
+    if (a.weekStart !== b.weekStart) return b.weekStart.localeCompare(a.weekStart);
+    if (a.regionLabel !== b.regionLabel) return a.regionLabel.localeCompare(b.regionLabel);
+    return a.difficulty.localeCompare(b.difficulty);
+  });
+
   return {
     totalCompletedQuests: completedQuestSessions.length,
     totalStartedQuests: profile.questSessions.length,
@@ -203,6 +321,7 @@ function buildQuestStatistics(profile: any) {
       if (a.difficulty !== b.difficulty) return a.difficulty.localeCompare(b.difficulty);
       return a.knowledgePointCode.localeCompare(b.knowledgePointCode);
     }),
+    weeklyRows,
   };
 }
 

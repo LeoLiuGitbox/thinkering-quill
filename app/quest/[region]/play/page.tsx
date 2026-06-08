@@ -64,24 +64,90 @@ function getOptionLabel(idx: number): string {
   return ["A", "B", "C", "D"][idx] || String.fromCharCode(65 + idx);
 }
 
+function splitEvidenceLine(line: string) {
+  const protectedLine = line
+    .replace(/\b([ap])\.m\./gi, (_, meridiem: string) => `${meridiem.toLowerCase()}<dot>m<dot>`)
+    .replace(/\b(Mr|Mrs|Ms|Dr)\./g, "$1<dot>");
+  const sentenceParts = protectedLine.match(/[^.!?]+[.!?]+|[^.!?]+$/g) ?? [protectedLine];
+  return sentenceParts
+    .map((part) => part.replace(/<dot>/g, ".").trim())
+    .filter(Boolean);
+}
+
+function isLineNumberOnly(line: string) {
+  return /^(\[\d+\]|\d+\.?)$/.test(line);
+}
+
+function startsWithLineNumber(line: string) {
+  return /^(\[\d+\]|\d+\.?)\s+\S/.test(line);
+}
+
+function isStandaloneQuote(line: string) {
+  return /^[’”"']+$/.test(line);
+}
+
+function normalizeEvidenceLines(lines: string[]) {
+  const normalized: string[] = [];
+
+  for (let index = 0; index < lines.length; index++) {
+    const line = lines[index];
+
+    if (isStandaloneQuote(line) && normalized.length > 0) {
+      normalized[normalized.length - 1] = `${normalized[normalized.length - 1]}${line}`;
+      continue;
+    }
+
+    if (line.startsWith("|")) {
+      normalized.push(line);
+      continue;
+    }
+
+    if (isLineNumberOnly(line) || startsWithLineNumber(line)) {
+      const parts = [line];
+      while (
+        lines[index + 1] &&
+        !lines[index + 1].startsWith("|") &&
+        !isLineNumberOnly(lines[index + 1]) &&
+        !startsWithLineNumber(lines[index + 1])
+      ) {
+        index++;
+        const continuation = lines[index];
+        if (isStandaloneQuote(continuation)) {
+          parts[parts.length - 1] = `${parts[parts.length - 1]}${continuation}`;
+        } else {
+          parts.push(continuation);
+        }
+      }
+      normalized.push(parts.join(" "));
+      continue;
+    }
+
+    normalized.push(line);
+  }
+
+  return normalized;
+}
+
 function splitPassageForEvidence(text: string) {
   const lines = text
     .split("\n")
     .map((line) => line.trim())
     .filter(Boolean);
   const segments: string[] = [];
+  const normalizedLines = normalizeEvidenceLines(lines);
 
-  for (const line of lines) {
+  for (const line of normalizedLines) {
     if (line.startsWith("|")) {
       segments.push(line);
       continue;
     }
 
-    const sentenceParts = line.match(/[^.!?]+[.!?]+|[^.!?]+$/g) ?? [line];
-    for (const part of sentenceParts) {
-      const cleaned = part.trim();
-      if (cleaned) segments.push(cleaned);
+    if (startsWithLineNumber(line)) {
+      segments.push(line);
+      continue;
     }
+
+    segments.push(...splitEvidenceLine(line));
   }
 
   return segments;
@@ -340,6 +406,7 @@ export default function QuestPlayPage() {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
+          questQuestionId: q.question.questQuestionId,
           questionText: q.question.questionText,
           options: q.question.options || [],
           knowledgePointName: q.question.knowledgePointCode,
@@ -692,9 +759,7 @@ export default function QuestPlayPage() {
                 questionText: state.question.questionText,
                 context: state.question.context,
                 passageTitle: state.question.passageTitle,
-                options: ((state.question.options || []) as Array<string | Record<string, unknown>>).map((opt) =>
-                  typeof opt === "string" ? opt : JSON.stringify(opt)
-                ),
+                options: (state.question.options || state.question.options_ar || []) as Array<string | Record<string, unknown>>,
                 correctAnswer: state.question.correct,
                 userAnswer: state.userAnswer,
                 isCorrect: state.userAnswer === state.question.correct,

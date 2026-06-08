@@ -22,6 +22,7 @@ export interface QuestLogQuestion {
   options_ar?: unknown[];      // AR cell data
   gridData?: unknown[][];      // AR grid
   type?: string;               // AR type
+  metadata?: unknown;
   correct: string;
   explanation: string;
   hint1: string;
@@ -133,7 +134,10 @@ function cellToString(cell: unknown): string {
   const size = c.size ? String(c.size).slice(0, 2) : "";
   const mark = c.mark ? ` ${String(c.mark)}` : "";
   const color = c.color ? ` ${String(c.color)}` : "";
-  return `${shape} ${fill} ${rot} ${size}${mark}${color}`.trim();
+  const position = c.position ? ` ${String(c.position)}` : "";
+  const count = c.count ? ` x${String(c.count)}` : "";
+  const layer = c.layer ? ` L${String(c.layer)}` : "";
+  return `${shape} ${fill} ${rot} ${size}${position}${mark}${color}${count}${layer}`.trim();
 }
 
 function formatARGrid(gridData: unknown[][], type?: string): string {
@@ -226,6 +230,10 @@ export function writeQuestLog(p: {
     // Questions
     for (const q of p.questions) {
       md += `## Question ${q.idx + 1} — ${q.knowledgePointCode}\n\n`;
+      if (q.metadata && typeof q.metadata === "object") {
+        const meta = q.metadata as Record<string, unknown>;
+        md += `_${String(meta.generatorId ?? "unknown")} · ${String(meta.ruleId ?? "unknown")} · ${String(meta.signature ?? "no-signature")}_\n\n`;
+      }
 
       // Context / passage
       if (q.context && q.context.trim()) {

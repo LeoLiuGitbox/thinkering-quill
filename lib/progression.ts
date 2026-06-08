@@ -75,17 +75,17 @@ export const EXPECTED_TIME_MS: Record<string, number> = {
 
 /** Get attribute updates for a correct answer in a region */
 export function getAttributeUpdate(region: string): Partial<{
-  attrLogic: number;
-  attrInsight: number;
-  attrFocus: number;
-  attrCraft: number;
-  attrWisdom: number;
+  attrLogic: { increment: number };
+  attrInsight: { increment: number };
+  attrFocus: { increment: number };
+  attrCraft: { increment: number };
+  attrWisdom: { increment: number };
 }> {
   switch (region) {
-    case "Clocktower of Logic": return { attrLogic: 1 };
-    case "Forest of Patterns": return { attrInsight: 1 };
-    case "Lake of Reflection": return { attrFocus: 1 };
-    case "Workshop of Runes": return { attrCraft: 1 };
+    case "Clocktower of Logic": return { attrLogic: { increment: 1 } };
+    case "Forest of Patterns": return { attrInsight: { increment: 1 } };
+    case "Lake of Reflection": return { attrFocus: { increment: 1 } };
+    case "Workshop of Runes": return { attrCraft: { increment: 1 } };
     default: return {};
   }
 }

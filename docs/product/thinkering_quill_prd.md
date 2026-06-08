@@ -418,7 +418,7 @@ Every practice session is composed of:
 - **80% familiar** — topics where mastery level ≥ 3 (confident territory)
 - **20% challenge** — topics where mastery ≤ 2, or topics never attempted
 
-The "familiar" questions are not boring repeats — Claude is instructed to wrap familiar reasoning in **fresh, surprising, or humorous scenarios**. Same spell, new costume.
+The "familiar" questions are not boring repeats — generators and AI prompts must wrap familiar reasoning in **fresh, surprising, or humorous scenarios**. Same spell, new costume.
 
 ### Mastery Scoring (per knowledge point)
 
@@ -461,9 +461,13 @@ Every MCQ attempt records:
 
 ## 10. The 熟悉 + 惊喜 = 幽默 Principle in Question Generation
 
-When Claude generates a batch of questions, the prompt explicitly instructs:
+When the app generates a batch of questions, familiar skills should still appear in fresh, surprising, or playful scenarios. This applies whether the content is produced by a local deterministic generator or by an AI provider.
 
-> "For 1–2 of the familiar-topic questions, wrap the same reasoning in an unexpected, funny, or magical scenario. A probability question about dragons stealing gems from a wizard's vault tests the same skill as marbles in a jar — but surprises and delights instead of boring. Keep the math identical; change the costume entirely."
+For AI-generated content, the prompt explicitly instructs:
+
+> "For 1-2 of the familiar-topic questions, wrap the same reasoning in an unexpected, funny, or magical scenario. A probability question about dragons stealing gems from a wizard's vault tests the same skill as marbles in a jar — but surprises and delights instead of boring. Keep the reasoning identical; change the costume entirely."
+
+For locally generated QR/AR content, the generator should preserve solver-backed correctness while varying the scenario, stimulus, labels, and narrative surface.
 
 This creates the moment children love: *I already know how to do this — but wait, this is hilarious.* That moment of recognition and delight is the engine of intrinsic motivation.
 
@@ -517,7 +521,7 @@ Every "Spells in the Wild" story is saved to the student's personal **Field Jour
 Complete session
       ↓
 "Spells in the Wild" screen
-  (Claude generates 1–2 stories based on top knowledge points from session)
+  (AI generates 1-2 stories based on top knowledge points from session)
       ↓
 Reflection prompt  ("How did you figure out the trickiest question?")
       ↓
@@ -570,6 +574,13 @@ Each rank requires: Knowledge Sparks threshold + minimum accuracy across subject
 | Recovery quest completed | +15 |
 | Grand Tournament completed | score-proportional |
 
+### Progression Implementation Requirements
+
+- Quest attempts immediately update XP, rank, subject stats, attributes, and `KnowledgeMastery`.
+- Writing sessions update XP, Craft, optional Wisdom, and `WritingSkillProgress`.
+- Grand Tournament completion must also update profile XP/rank and subject-level learning history. This is required for tournament results to affect parent reports and future weak-topic recommendations, not just the tournament score screen.
+- Score-affecting updates must be computed from server-persisted question records, never from client-submitted correctness.
+
 ---
 
 ## 13. Pre-Generation + Navigation Model
@@ -578,17 +589,18 @@ All practice sessions pre-generate every question before the student begins. No 
 
 ### Session Start
 1. Student selects: **Zone** + **Question count** (5 / 10 / 15 / 35) + **Difficulty** (Apprentice / Journeyman / Archmage)
-2. Loading screen: *"Preparing your challenges…"* — Claude generates all questions in one API call using the 80/20 topic mix
+2. Loading screen: *"Preparing your challenges…"* — the app pre-generates all questions using the 80/20 topic mix before the session begins
 3. First question displayed immediately
 
 ### ASET Stimulus-Style Generation
 Quest and Tower QR/AR/RC questions are generated from **stimulus material**, not standalone school-style drills.
 
-- **QR** uses unfamiliar rule systems, data displays, maps, grids, instruments, proportional diagrams, and constraint models. One stimulus may support 2-4 related questions.
-- **AR** primarily uses ASET-style next-in-sequence and complete-the-pattern visual stimuli, including compound cells with multiple shapes, marks, shading, movement, and overlays.
-- **RC** uses stimulus sets such as novel extracts, informational articles, response lists, charts, timelines, maps, quotations, and visual-literacy materials.
+- **QR** uses a deterministic local rule engine with solver-backed answers. It should use unfamiliar rule systems, data displays, maps, grids, instruments, proportional diagrams, and constraint models. One stimulus may support 2-4 related questions.
+- **AR** uses deterministic local visual templates and React-rendered structured SVG/cell data. It should primarily use ASET-style next-in-sequence and complete-the-pattern visual stimuli, including compound cells with multiple shapes, marks, shading, movement, and overlays.
+- **RC** uses AI-generated stimulus sets such as novel extracts, informational articles, response lists, charts, timelines, maps, quotations, and visual-literacy materials, validated before persistence.
 - Difficulty labels control stimulus complexity only: Apprentice is shorter/directer, Journeyman adds cross-checking, and Archmage uses denser multi-step stimulus material.
 - Challenge or weak-topic focus must not create ordinary warmup questions; every question must require reading or modelling the stimulus.
+- Malformed or incomplete generated content must be rejected or regenerated before it enters the learning record.
 
 ### In-Session Navigation
 ```
@@ -811,6 +823,7 @@ This is **narrative consequence**, not moral judgment. The system never says "yo
 
 ### Safeguards (non-negotiable)
 - Never act on a single signal — patterns only, with thresholds
+- Single-question signals may be logged as raw evidence, but aura changes, XP halving, or recovery prompts require aggregated patterns across attempts or sessions
 - Never block content access
 - Never use frightening imagery
 - Child never sees a raw score — only aura symbol + narrative copy
@@ -858,6 +871,8 @@ Mirrors the real ASET experience:
 - Auto-submit on timeout; 10-min break between CIIW and QR
 - Post-tournament: score reveal → full review with explanations → "Train this zone" links
 - "Spells in the Wild" runs after tournament too, across all subjects tested
+- Tournament answers may be scored during save for later review, but correctness, explanations, and correct answers must not be returned to the client until the tournament section/session is complete.
+- On tournament completion, score-proportional Sparks should be applied to the profile, and QR/AR/RC question outcomes should contribute to subject stats and knowledge-point history.
 
 ---
 
@@ -947,29 +962,31 @@ Elegant but child-friendly · Premium storybook · Magical, not gothic horror
 
 | Layer | Choice | Reason |
 |---|---|---|
-| Framework | **Next.js 14** (App Router) | Full-stack; API routes + React UI |
+| Framework | **Next.js 16** (App Router) | Full-stack; API routes + React UI |
 | Language | **TypeScript** | Type-safe, maintainable |
-| Styling | **Tailwind CSS** | Custom palette tokens, rapid theming |
+| UI runtime | **React 19** | Current app runtime and component model |
+| Styling | **Tailwind CSS 4** | Custom palette tokens, rapid theming |
 | Animation | **Framer Motion** | Magical transitions, particle effects |
-| Database | **Prisma + SQLite** | No separate server process; local use |
-| AI — reasoning | **Anthropic SDK** + claude-sonnet-4-6 | Question gen, hints, writing coaching, Oracle, real-world stories |
-| AI — images | **OpenAI SDK** + DALL-E 3 | CIIW writing scene generation |
+| Database | **Prisma 7 + SQLite/libSQL adapter** | Local-first SQLite for development, Turso/libSQL-compatible path for deployment |
+| AI — reasoning/coaching | **Gemini primary**, Anthropic/OpenAI helpers retained | RC generation, hints, writing coaching, Oracle, real-world stories |
+| AI — images | **OpenAI image helper retained** | CIIW staged full-task prompt imagery where configured |
+| Local generators | **Solver-backed QR + deterministic AR engines** | Avoid malformed objective answers and keep QR/AR correctness auditable |
 
 ### Key API Calls
 
 | Feature | Call | Output |
 |---|---|---|
-| MCQ batch generation | Claude chat() | JSON array: questions with knowledgePointCode + minimumReadTimeMs |
-| AR question | Claude chat() | Structured SVG grid JSON |
-| Reading passage batch | Claude chat() | JSON: {passage, questions[]} |
-| "Spells in the Wild" stories | Claude chat() | 1–2 stories (150–200 words each) |
-| CIIW skill lesson | Claude chat() | Skill explanation, good/weak examples, short drill prompt |
-| CIIW guided revision | Claude chat()/stream() | One strength + one revision instruction + optional model example |
-| CIIW scene description | Claude chat() | Text description → passed to DALL-E 3 for staged full-task prompts |
-| DALL-E image | OpenAI images.generate() | PNG saved to public/writing-images/ |
-| CIIW full-task review | Claude multimodal stream | Revision-first feedback for staged full compositions |
-| Oracle explanation | Claude stream() | SSE text → typewriter effect |
-| Hint scrolls | Claude chat() | Cached by questionHash |
+| QR quest/tournament generation | Local solver-backed QR engine | Stimulus questions with verified options, answer, explanation, knowledgePointCode |
+| AR quest/tournament generation | Local deterministic AR template engine | Structured visual grid/cell data rendered by React/SVG |
+| Reading passage batch | Gemini chat() | JSON stimulus packs: passage/context + questions + evidence where needed |
+| "Spells in the Wild" stories | Gemini chat() | 1-2 stories (150-200 words each) |
+| CIIW skill lesson | Gemini chat() with local fallback templates | Skill explanation, strong/weak examples, short drill prompt |
+| CIIW guided revision | Gemini chat() with local normalization/fallback | One strength + one revision instruction + optional model example |
+| CIIW scene description | Gemini chat() | Text description for staged full-task prompts |
+| CIIW prompt image | OpenAI image helper, when configured | PNG saved to public/writing-images/ |
+| CIIW full-task review | Gemini chat() | Revision-first feedback for staged full compositions |
+| Oracle explanation | Gemini stream/chat path | SSE or streamed explanation UI |
+| Hint scrolls | Gemini chat() using persisted/preflighted questions | Cached by questionHash |
 
 ---
 
@@ -1031,11 +1048,11 @@ SubjectStat          — cumulative per-region stats
 ## 26. Non-Functional Requirements
 
 - Runs fully locally (macOS, browser-based, 2017 iMac or better)
-- Internet required only for AI API calls (Claude + DALL-E)
+- Internet required only for AI API calls (Gemini/OpenAI image helper, plus any retained provider helpers)
 - Responsive design: desktop + tablet primary; mobile secondary
 - No external accounts required (no sign-up, no cloud sync in MVP)
 - Offline caching for generated questions within a session
-- DALL-E images saved locally immediately (API URLs expire)
+- Generated prompt images saved locally immediately when image generation is used (provider URLs may expire)
 - All AI calls include graceful fallback if API unavailable
 
 ---

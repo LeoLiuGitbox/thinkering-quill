@@ -51,10 +51,24 @@ interface QuestRegionDifficultyRow {
   accuracyPct: number;
 }
 
+interface QuestWeeklyHistoryRow {
+  weekStart: string;
+  weekLabel: string;
+  region: string;
+  regionLabel: string;
+  difficulty: string;
+  questCount: number;
+  questionCount: number;
+  correctCount: number;
+  accuracyPct: number;
+  accuracyDeltaPct: number | null;
+}
+
 interface QuestStatistics {
   totalCompletedQuests: number;
   totalStartedQuests: number;
   regionDifficultyRows: QuestRegionDifficultyRow[];
+  weeklyRows: QuestWeeklyHistoryRow[];
 }
 
 interface ProfileReport {
@@ -136,6 +150,17 @@ function reportAccuracyColour(pct: number) {
   return pct >= 80 ? "#27824a" : pct >= 60 ? "#9a6b12" : pct >= 40 ? "#b45309" : "#b91c1c";
 }
 
+function improvementColour(delta: number | null) {
+  if (delta === null || delta === 0) return "#6b7280";
+  return delta > 0 ? "#27824a" : "#b91c1c";
+}
+
+function formatImprovement(delta: number | null) {
+  if (delta === null) return "No prior week";
+  if (delta === 0) return "0%";
+  return `${delta > 0 ? "+" : ""}${delta}%`;
+}
+
 function CompactQuestStatisticsTable({ statistics }: { statistics: QuestStatistics }) {
   if (!statistics || statistics.totalStartedQuests === 0) {
     return (
@@ -194,6 +219,85 @@ function CompactQuestStatisticsTable({ statistics }: { statistics: QuestStatisti
                 style={{ color: reportAccuracyColour(row.accuracyPct) }}
               >
                 {row.accuracyPct}%
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+function LearningHistoryTable({ statistics }: { statistics: QuestStatistics }) {
+  if (!statistics || statistics.totalCompletedQuests === 0) {
+    return (
+      <p className="text-sm" style={{ color: "#6b7280" }}>
+        No completed quest history available yet.
+      </p>
+    );
+  }
+
+  if (statistics.weeklyRows.length === 0) {
+    return (
+      <div className="rounded-2xl p-4" style={{ background: "#f7f2e8", border: "1px solid #e5d7bf" }}>
+        <p className="text-sm font-semibold mb-1" style={{ color: "#5b4631" }}>
+          No quest history in the last 8 weeks
+        </p>
+        <p className="text-sm" style={{ color: "#6b7280" }}>
+          Complete a new quest to start tracking weekly learning improvement.
+        </p>
+      </div>
+    );
+  }
+
+  return (
+    <div className="overflow-x-auto rounded-2xl" style={{ border: "1px solid #e5d7bf" }}>
+      <table className="w-full text-sm">
+        <thead style={{ background: "#f7f2e8" }}>
+          <tr>
+            {["Week", "Quest Type", "Difficulty", "Quest Count", "Questions", "Accuracy", "Improvement"].map((heading) => (
+              <th
+                key={heading}
+                className="px-3 py-3 text-left whitespace-nowrap"
+                style={{ color: "#9a7b53", fontWeight: 700 }}
+              >
+                {heading}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {statistics.weeklyRows.map((row) => (
+            <tr
+              key={`${row.weekStart}-${row.region}-${row.difficulty}`}
+              style={{ borderTop: "1px solid #e5d7bf" }}
+            >
+              <td className="px-3 py-3 font-semibold whitespace-nowrap" style={{ color: "#5b4631" }}>
+                {row.weekLabel}
+              </td>
+              <td className="px-3 py-3 font-semibold" style={{ color: "#5b4631" }}>
+                {row.regionLabel}
+              </td>
+              <td className="px-3 py-3" style={{ color: "#4b5563" }}>
+                {row.difficulty}
+              </td>
+              <td className="px-3 py-3" style={{ color: "#4b5563" }}>
+                {row.questCount}
+              </td>
+              <td className="px-3 py-3 whitespace-nowrap" style={{ color: "#4b5563" }}>
+                {row.correctCount}/{row.questionCount}
+              </td>
+              <td
+                className="px-3 py-3 font-bold"
+                style={{ color: reportAccuracyColour(row.accuracyPct) }}
+              >
+                {row.accuracyPct}%
+              </td>
+              <td
+                className="px-3 py-3 font-semibold whitespace-nowrap"
+                style={{ color: improvementColour(row.accuracyDeltaPct) }}
+              >
+                {formatImprovement(row.accuracyDeltaPct)}
               </td>
             </tr>
           ))}
@@ -441,6 +545,18 @@ export default function ParentReportPage() {
                 Quest Statistics
               </h3>
               <CompactQuestStatisticsTable statistics={profile.questStatistics} />
+            </div>
+
+            <div className="mt-6">
+              <div className="flex items-end justify-between gap-3 mb-3 flex-wrap">
+                <h3 className="text-sm uppercase tracking-[0.2em]" style={{ color: "#9a7b53" }}>
+                  Learning History
+                </h3>
+                <p className="text-xs" style={{ color: "#6b7280" }}>
+                  Last 8 weeks · accuracy by quest type and difficulty
+                </p>
+              </div>
+              <LearningHistoryTable statistics={profile.questStatistics} />
             </div>
           </section>
 

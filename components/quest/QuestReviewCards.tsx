@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import MarkdownContext from "@/components/game/MarkdownContext";
+import ARGridView from "@/components/game/ARGridView";
 import { QuestAttemptReviewItem } from "@/types/game";
 import { getMicroSkillLabel } from "@/lib/knowledge/microSkills";
 
@@ -27,6 +28,10 @@ function getTakeaway(explanation: string) {
   if (!cleaned) return "Review the explanation and try a similar question next.";
   const firstSentence = cleaned.split(/(?<=[.!?])\s+/)[0]?.trim() || cleaned;
   return firstSentence.length <= 140 ? firstSentence : `${firstSentence.slice(0, 137)}...`;
+}
+
+function isVisualOption(option: unknown): option is Record<string, unknown> {
+  return typeof option === "object" && option !== null && !Array.isArray(option);
 }
 
 export default function QuestReviewCards({ items }: { items: ReviewCardItem[] }) {
@@ -147,7 +152,13 @@ export default function QuestReviewCards({ items }: { items: ReviewCardItem[] })
                         <span className="font-bold mr-2" style={{ color: isCorrectChoice ? "#4ADE80" : "#B68A3A" }}>
                           {label}.
                         </span>
-                        {typeof opt === "string" ? opt.replace(/^[A-D]\.\s*/, "") : JSON.stringify(opt)}
+                        {typeof opt === "string" ? (
+                          opt.replace(/^[A-D]\.\s*/, "")
+                        ) : isVisualOption(opt) ? (
+                          <div className="inline-flex align-middle mt-2">
+                            <ARGridView gridData={[[opt as any]]} type="single" size="small" />
+                          </div>
+                        ) : null}
                         {isCorrectChoice && <span style={{ color: "#4ADE80" }}>  Correct answer</span>}
                         {!isCorrectChoice && isUserChoice && <span style={{ color: "#FCA5A5" }}>  Your choice</span>}
                       </div>
