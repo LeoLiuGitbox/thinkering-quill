@@ -11,55 +11,6 @@ import {
 } from "@/lib/progression";
 import { detectIntegritySignal, getMinimumReadTimeMs } from "@/lib/integrity";
 
-function parseVisualData(raw: string | null | undefined) {
-  if (!raw) return {};
-  try {
-    return JSON.parse(raw) as Record<string, unknown>;
-  } catch {
-    return {};
-  }
-}
-
-function normalizeEvidenceText(text: string) {
-  return text
-    .toLowerCase()
-    .replace(/[^\p{L}\p{N}\s]/gu, " ")
-    .replace(/\s+/g, " ")
-    .trim();
-}
-
-function scoreEvidenceSelections(params: {
-  selections: string[];
-  expectedQuotes: string[];
-}) {
-  const selected = params.selections
-    .map(normalizeEvidenceText)
-    .filter(Boolean);
-  const expected = params.expectedQuotes
-    .map(normalizeEvidenceText)
-    .filter(Boolean);
-
-  if (expected.length === 0) {
-    return {
-      score: selected.length > 0 ? 0.5 : 0,
-      matchedCount: selected.length > 0 ? 1 : 0,
-      expectedCount: 0,
-    };
-  }
-
-  let matchedCount = 0;
-  for (const quote of expected) {
-    const matched = selected.some((item) => item.includes(quote) || quote.includes(item));
-    if (matched) matchedCount++;
-  }
-
-  return {
-    score: matchedCount / expected.length,
-    matchedCount,
-    expectedCount: expected.length,
-  };
-}
-
 export async function POST(request: NextRequest) {
   try {
     const body = await request.json();
@@ -75,8 +26,6 @@ export async function POST(request: NextRequest) {
       timeSpentMs,
       retryCount,
       consecutiveHintAbuseCount,
-      guidedReading,
-      evidenceSelections,
     } = body as {
       questSessionId?: number;
       profileId?: number;
@@ -89,8 +38,6 @@ export async function POST(request: NextRequest) {
       timeSpentMs?: number;
       retryCount?: number;
       consecutiveHintAbuseCount?: number;
-      guidedReading?: boolean;
-      evidenceSelections?: string[];
     };
 
     if (!questSessionId || !profileId) {
@@ -134,20 +81,6 @@ export async function POST(request: NextRequest) {
       : questSession.region.includes("Patterns")
         ? "AR"
         : "RC";
-    const isGuidedReading = Boolean(guidedReading && subject === "RC");
-    const visualData = parseVisualData(questQuestion.visualDataJson);
-    const expectedEvidenceQuotes = Array.isArray(visualData.evidenceQuotes)
-      ? visualData.evidenceQuotes.filter((item): item is string => typeof item === "string" && item.trim().length > 0)
-      : [];
-    const normalizedEvidenceSelections = Array.isArray(evidenceSelections)
-      ? evidenceSelections.filter((item): item is string => typeof item === "string" && item.trim().length > 0).slice(0, 8)
-      : [];
-    const evidenceResult = isGuidedReading
-      ? scoreEvidenceSelections({
-          selections: normalizedEvidenceSelections,
-          expectedQuotes: expectedEvidenceQuotes,
-        })
-      : null;
 
     let sparksEarned = calculateMCQSparks({
       isCorrect,
@@ -156,15 +89,6 @@ export async function POST(request: NextRequest) {
       isRetry: (retryCount || 0) > 0,
       shadowDrift,
     });
-
-    if (isGuidedReading && evidenceResult) {
-      const evidenceSparks = Math.round(evidenceResult.score * 8);
-      const answerSparks = isCorrect ? 4 : 0;
-      sparksEarned = evidenceSparks + answerSparks;
-      if (shadowDrift) {
-        sparksEarned = Math.floor(sparksEarned / 2);
-      }
-    }
 
     const attempt = await prisma.quizAttempt.create({
       data: {
@@ -188,16 +112,7 @@ export async function POST(request: NextRequest) {
         sparksEarned,
         timeSpentMs: normalizedTimeSpentMs,
         minimumReadTimeMs: questQuestion.minimumReadTimeMs || null,
-        reflectionText: isGuidedReading
-          ? JSON.stringify({
-              mode: "guided_reading",
-              evidenceSelections: normalizedEvidenceSelections,
-              expectedEvidenceQuotes,
-              evidenceScore: evidenceResult?.score ?? 0,
-              evidenceMatchedCount: evidenceResult?.matchedCount ?? 0,
-              evidenceExpectedCount: evidenceResult?.expectedCount ?? 0,
-            })
-          : null,
+        reflectionText: null,
       },
     });
 
@@ -313,15 +228,6 @@ export async function POST(request: NextRequest) {
       newRank: updatedProfile.rank,
       masteryUpdate,
       integritySignal,
-      guidedReading: isGuidedReading
-        ? {
-            evidenceScore: evidenceResult?.score ?? 0,
-            evidenceMatchedCount: evidenceResult?.matchedCount ?? 0,
-            evidenceExpectedCount: evidenceResult?.expectedCount ?? expectedEvidenceQuotes.length,
-            evidenceSparks: Math.round((evidenceResult?.score ?? 0) * 8),
-            answerSparks: isCorrect ? 4 : 0,
-          }
-        : null,
     });
   } catch (error) {
     console.error("POST /api/quest/attempt error:", error);

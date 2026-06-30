@@ -17,7 +17,9 @@ A magical academy where children grow from **Novice Scribe** to **Master of the 
 Thinkering Quill is a story-driven learning adventure that turns reasoning, persistence, and curiosity into magical growth. Children solve meaningful challenges, earn magical artifacts, discover how their skills live in the real world, and shape their identity as a wise mage — while a gentle integrity system reflects the difference between earned knowledge and empty shortcuts.
 
 **Current Product Focus Clarification:**
-Thinkering Quill is currently a **highly targeted WA GATE / ASET preparation app**. The three objective sections — **Quantitative Reasoning, Abstract Reasoning, and Reading Comprehension** — remain strong exam-focused training loops built around repetition, strengthening, progression, and feedback. The **Writing** module is intentionally different: it is being redesigned as a **writing coaching system**, not a one-shot "write a full piece and let AI score it" experience. Its purpose is to build real writing ability through skill drills, scaffolds, revision, and staged composition practice.
+Thinkering Quill is currently a **highly targeted WA GATE / ASET preparation app** focused on two active areas: **Reading Comprehension** and **Writing**. Reading Comprehension remains an exam-focused training loop built around repetition, strengthening, progression, and feedback. The **Writing** module is intentionally different: it is being redesigned as a **writing coaching system**, not a one-shot "write a full piece and let AI score it" experience. Its purpose is to build real writing ability through skill drills, scaffolds, revision, and staged composition practice.
+
+Quantitative Reasoning and Abstract Reasoning are closed in the current product surface. Their generators, renderers, taxonomy, and historical records remain in the codebase for compatibility and possible future reactivation, but new QR/AR practice is not part of the active design.
 
 **Core Philosophy (产品灵魂):**
 > 考试是为了学习知识，知识是为了解决实际问题。把现实活成游戏。
@@ -110,14 +112,14 @@ Recovery is always possible through honest effort and reflection.
 | Region | Learning Zone | WA GATE Subject |
 |---|---|---|
 | 🏛️ **The Archive Hall** | Home / hub | Daily quest, rank, profile |
-| 🌲 **Forest of Patterns** | Abstract Reasoning | Pattern sequences, matrices |
-| 🕰️ **Clocktower of Logic** | Quantitative Reasoning | Maths reasoning, data, logic |
+| 🌲 **Forest of Patterns** | Abstract Reasoning | Paused / retained for compatibility |
+| 🕰️ **Clocktower of Logic** | Quantitative Reasoning | Paused / retained for compatibility |
 | 🏔️ **Lake of Reflection** | Reading Comprehension | Passages, inference, vocabulary |
 | 🔮 **Workshop of Runes** | Creative Writing (CIIW) | Writing coach: skill drills, guided writing, staged full tasks |
 | 🌑 **Shadow Vault** | Integrity Recovery | Restoration quests |
-| 🗼 **Tower of Ascension** | Grand Tournament | Full ASET mock exam |
+| 🗼 **Tower of Ascension** | Focused Tournament | Timed RC + Writing challenge |
 
-MVP unlocks regions 1–5 and the Tower. The Shadow Vault appears only when Shadow Drift score exceeds threshold.
+The current app unlocks the Archive, Lake, Workshop, and focused Tower. The Shadow Vault appears only when Shadow Drift score exceeds threshold.
 
 ---
 
@@ -142,6 +144,8 @@ MVP unlocks regions 1–5 and the Tower. The Shadow Vault appears only when Shad
 
 ### Quantitative Reasoning (16 topics)
 
+**Current status:** paused in the active product surface. Retained for historical records, review compatibility, and possible future reactivation.
+
 | Code | Topic | Example |
 |---|---|---|
 | QR-01 | Number patterns & sequences | 2, 5, 10, 17, _? |
@@ -162,6 +166,8 @@ MVP unlocks regions 1–5 and the Tower. The Shadow Vault appears only when Shad
 | QR-16 | Science reasoning | Mass, forces, circuits — no curriculum needed |
 
 ### Abstract Reasoning (10 topics)
+
+**Current status:** paused in the active product surface. Retained for historical records, review compatibility, and possible future reactivation.
 
 | Code | Topic | Question Type |
 |---|---|---|
@@ -190,6 +196,8 @@ MVP unlocks regions 1–5 and the Tower. The Shadow Vault appears only when Shad
 | RC-06 | Table / diagram / chart comprehension |
 
 ### Guided Reading Training Mode
+
+**Current status:** paused. The active Reading Comprehension flow is the standard passage-based quest loop.
 
 Reading Comprehension should support a training mode for children who find normal timed reading too difficult. This mode teaches the process before expecting speed:
 
@@ -467,7 +475,7 @@ For AI-generated content, the prompt explicitly instructs:
 
 > "For 1-2 of the familiar-topic questions, wrap the same reasoning in an unexpected, funny, or magical scenario. A probability question about dragons stealing gems from a wizard's vault tests the same skill as marbles in a jar — but surprises and delights instead of boring. Keep the reasoning identical; change the costume entirely."
 
-For locally generated QR/AR content, the generator should preserve solver-backed correctness while varying the scenario, stimulus, labels, and narrative surface.
+For locally generated QR/AR content retained in the codebase, the generator should preserve solver-backed correctness while varying the scenario, stimulus, labels, and narrative surface.
 
 This creates the moment children love: *I already know how to do this — but wait, this is hilarious.* That moment of recognition and delight is the engine of intrinsic motivation.
 
@@ -572,13 +580,13 @@ Each rank requires: Knowledge Sparks threshold + minimum accuracy across subject
 | Reflection prompt answered | +8 |
 | Oracle question asked | +5 |
 | Recovery quest completed | +15 |
-| Grand Tournament completed | score-proportional |
+| Focused Tournament completed | score-proportional |
 
 ### Progression Implementation Requirements
 
 - Quest attempts immediately update XP, rank, subject stats, attributes, and `KnowledgeMastery`.
 - Writing sessions update XP, Craft, optional Wisdom, and `WritingSkillProgress`.
-- Grand Tournament completion must also update profile XP/rank and subject-level learning history. This is required for tournament results to affect parent reports and future weak-topic recommendations, not just the tournament score screen.
+- Focused Tournament completion must also update profile XP/rank and subject-level learning history. This is required for tournament results to affect parent reports and future weak-topic recommendations, not just the tournament score screen.
 - Score-affecting updates must be computed from server-persisted question records, never from client-submitted correctness.
 
 ---
@@ -593,10 +601,10 @@ All practice sessions pre-generate every question before the student begins. No 
 3. First question displayed immediately
 
 ### ASET Stimulus-Style Generation
-Quest and Tower QR/AR/RC questions are generated from **stimulus material**, not standalone school-style drills.
+Quest and Tower questions for enabled objective subjects are generated from **stimulus material**, not standalone school-style drills.
 
-- **QR** uses a deterministic local rule engine with solver-backed answers. It should use unfamiliar rule systems, data displays, maps, grids, instruments, proportional diagrams, and constraint models. One stimulus may support 2-4 related questions.
-- **AR** uses deterministic local visual templates and React-rendered structured SVG/cell data. It should primarily use ASET-style next-in-sequence and complete-the-pattern visual stimuli, including compound cells with multiple shapes, marks, shading, movement, and overlays.
+- **QR** is currently paused, but the retained deterministic local rule engine uses solver-backed answers. It should use unfamiliar rule systems, data displays, maps, grids, instruments, proportional diagrams, and constraint models. One stimulus may support 2-4 related questions.
+- **AR** is currently paused, but the retained deterministic local visual templates and React-rendered structured SVG/cell data should primarily use ASET-style next-in-sequence and complete-the-pattern visual stimuli, including compound cells with multiple shapes, marks, shading, movement, and overlays.
 - **RC** uses AI-generated stimulus sets such as novel extracts, informational articles, response lists, charts, timelines, maps, quotations, and visual-literacy materials, validated before persistence.
 - Difficulty labels control stimulus complexity only: Apprentice is shorter/directer, Journeyman adds cross-checking, and Archmage uses denser multi-step stimulus material.
 - Challenge or weak-topic focus must not create ordinary warmup questions; every question must require reading or modelling the stimulus.
@@ -623,7 +631,7 @@ Quest and Tower QR/AR/RC questions are generated from **stimulus material**, not
 | Scroll 2 | −3 🪶 | Eliminates one wrong option + names the reasoning strategy |
 
 - Hints cached client-side by `questionHash` — same question never re-costs
-- Practice mode: energy cost only. Grand Tournament: energy + −3✦ Sparks per scroll
+- Practice mode: energy cost only. Focused Tournament: energy + −3✦ Sparks per scroll
 - **AR hints**: include a visual annotation overlay highlighting relevant SVG grid cells
 - **CIIW**: no hints (matches real ASET); "Inspiration Nudge" (−1🪶) offers one spark of direction without giving content
 
@@ -856,23 +864,23 @@ This is **narrative consequence**, not moral judgment. The system never says "yo
 
 ---
 
-## 17. Grand Tournament — Tower of Ascension
+## 17. Focused Tournament — Tower of Ascension
 
-Mirrors the real ASET experience:
+Current active design: timed Reading Comprehension and Writing practice.
 
-- Choose which tests to include (default: all 4, in official order)
+- Choose which enabled tests to include (default: RC + Writing)
 - Full mode (official counts/times) or Practice mode (half questions, half time)
-- Practice mode is adaptive by weak-topic focus only: it should target the child's lowest-mastery or unseen QR/AR/RC knowledge points while preserving tournament-grade ASET difficulty
+- Practice mode is adaptive by weak-topic focus only: it should target the child's lowest-mastery or unseen RC knowledge points while preserving tournament-grade ASET difficulty
 - Practice mode must not become an easier Apprentice-style quiz; easier training belongs in Quest modes and Guided Reading
 - All questions generated in one batch before any timer starts
 - Per-section countdown: gold → amber at 5 min → crimson at 2 min
 - Crystal navigator: filled = answered, empty = unanswered, flagged = skipped
 - No feedback shown during exam
-- Auto-submit on timeout; 10-min break between CIIW and QR
+- Auto-submit on timeout
 - Post-tournament: score reveal → full review with explanations → "Train this zone" links
-- "Spells in the Wild" runs after tournament too, across all subjects tested
+- "Spells in the Wild" runs after tournament too, across enabled subjects tested
 - Tournament answers may be scored during save for later review, but correctness, explanations, and correct answers must not be returned to the client until the tournament section/session is complete.
-- On tournament completion, score-proportional Sparks should be applied to the profile, and QR/AR/RC question outcomes should contribute to subject stats and knowledge-point history.
+- On tournament completion, score-proportional Sparks should be applied to the profile, and RC question outcomes should contribute to subject stats and knowledge-point history.
 
 ---
 
@@ -1064,11 +1072,11 @@ SubjectStat          — cumulative per-region stats
 - Design system tokens + base layout
 - Profile login + onboarding
 - Archive Hall home screen
-- One complete quest zone (QR — Clocktower of Logic)
+- One complete quest zone
 - Basic XP + rank system
 
 ### Phase 2 — Core Learning Loop
-- All four quest zones (QR, AR, RC, CIIW)
+- Active quest and writing zones (RC, CIIW)
 - 80/20 adaptive session composition
 - Mastery tracking + KnowledgeMastery table
 - Per-question analytics
@@ -1082,8 +1090,8 @@ SubjectStat          — cumulative per-region stats
 - Shadow Vault + restoration quests
 - Parent dashboard with integrity report
 
-### Phase 4 — Grand Tournament + Polish
-- Tower of Ascension (full ASET mock)
+### Phase 4 — Focused Tournament + Polish
+- Tower of Ascension (focused RC + Writing tournament)
 - World map with unlock animations
 - Artifact Vault + collectibles
 - Framer Motion transitions + particle effects

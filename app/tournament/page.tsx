@@ -3,11 +3,12 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import GameNav from "@/components/layout/GameNav";
+import { isTournamentSectionEnabled } from "@/lib/productConfig";
 
 type ExamMode = "full" | "practice";
 type AppState = "setup" | "loading";
 
-const SECTIONS = [
+const ALL_SECTIONS = [
   {
     id: "Quantitative Reasoning",
     emoji: "⚙️",
@@ -45,6 +46,8 @@ const SECTIONS = [
     practiceMinutes: 15,
   },
 ];
+
+const SECTIONS = ALL_SECTIONS.filter((section) => isTournamentSectionEnabled(section.id));
 
 export default function TournamentPage() {
   const router = useRouter();
@@ -172,7 +175,7 @@ export default function TournamentPage() {
             Tower of Ascension
           </h1>
           <p style={{ color: "#EADFC8", opacity: 0.7 }}>
-            The Grand Tournament — mirror the real ASET exam
+            Timed Reading Comprehension and Writing practice
           </p>
         </div>
 
@@ -301,7 +304,7 @@ export default function TournamentPage() {
                 color: "#E7C777",
               }}
             >
-              ⚠️ All regions must be checked to mirror the official ASET exam
+              ⚠️ Select all enabled sections for the focused tournament flow
             </div>
           )}
         </div>

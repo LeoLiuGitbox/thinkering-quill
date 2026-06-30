@@ -13,6 +13,7 @@ import { generateARQuestions } from "@/lib/ar/generateARQuestions";
 import { generateQRQuestions } from "@/lib/qr/generateQRQuestions";
 import { GeneratedQuestion, stableStringify } from "@/lib/structuredQuestions";
 import { TopicAllocation as SessionTopicAllocation } from "@/lib/session";
+import { isTournamentSectionEnabled } from "@/lib/productConfig";
 
 const SECTION_CONFIG: Record<
   string,
@@ -401,6 +402,14 @@ export async function POST(request: NextRequest) {
 
     if (!profileId || !sections || !mode) {
       return NextResponse.json({ error: "Missing required fields" }, { status: 400 });
+    }
+
+    const disabledSections = sections.filter((section) => !isTournamentSectionEnabled(section));
+    if (disabledSections.length > 0) {
+      return NextResponse.json(
+        { error: `Disabled tournament section(s): ${disabledSections.join(", ")}` },
+        { status: 403 }
+      );
     }
 
     const masteryRecords = await prisma.knowledgeMastery.findMany({

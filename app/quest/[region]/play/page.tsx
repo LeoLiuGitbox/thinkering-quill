@@ -6,8 +6,10 @@ import Link from "next/link";
 import GameNav from "@/components/layout/GameNav";
 import ARGridView from "@/components/game/ARGridView";
 import MarkdownContext from "@/components/game/MarkdownContext";
+import StructuredVisual from "@/components/game/StructuredVisual";
 import QuestReviewCards from "@/components/quest/QuestReviewCards";
 import { WeakPointSummary } from "@/types/game";
+import { isQuestRegionEnabled } from "@/lib/productConfig";
 
 interface Question {
   questQuestionId?: number;
@@ -20,6 +22,7 @@ interface Question {
   correct: string;
   explanation: string;
   evidenceQuotes?: string[];
+  structuredVisual?: unknown;
   knowledgePointCode: string;
   microSkillCode?: string;
   estimatedReadTimeMs: number;
@@ -47,7 +50,6 @@ interface QuestionState {
   hint2?: string;
   showHint1: boolean;
   showHint2: boolean;
-  evidenceSelections: string[];
 }
 
 function hashQ(text: string, opts: string[]): string {
@@ -64,95 +66,6 @@ function getOptionLabel(idx: number): string {
   return ["A", "B", "C", "D"][idx] || String.fromCharCode(65 + idx);
 }
 
-function splitEvidenceLine(line: string) {
-  const protectedLine = line
-    .replace(/\b([ap])\.m\./gi, (_, meridiem: string) => `${meridiem.toLowerCase()}<dot>m<dot>`)
-    .replace(/\b(Mr|Mrs|Ms|Dr)\./g, "$1<dot>");
-  const sentenceParts = protectedLine.match(/[^.!?]+[.!?]+|[^.!?]+$/g) ?? [protectedLine];
-  return sentenceParts
-    .map((part) => part.replace(/<dot>/g, ".").trim())
-    .filter(Boolean);
-}
-
-function isLineNumberOnly(line: string) {
-  return /^(\[\d+\]|\d+\.?)$/.test(line);
-}
-
-function startsWithLineNumber(line: string) {
-  return /^(\[\d+\]|\d+\.?)\s+\S/.test(line);
-}
-
-function isStandaloneQuote(line: string) {
-  return /^[’”"']+$/.test(line);
-}
-
-function normalizeEvidenceLines(lines: string[]) {
-  const normalized: string[] = [];
-
-  for (let index = 0; index < lines.length; index++) {
-    const line = lines[index];
-
-    if (isStandaloneQuote(line) && normalized.length > 0) {
-      normalized[normalized.length - 1] = `${normalized[normalized.length - 1]}${line}`;
-      continue;
-    }
-
-    if (line.startsWith("|")) {
-      normalized.push(line);
-      continue;
-    }
-
-    if (isLineNumberOnly(line) || startsWithLineNumber(line)) {
-      const parts = [line];
-      while (
-        lines[index + 1] &&
-        !lines[index + 1].startsWith("|") &&
-        !isLineNumberOnly(lines[index + 1]) &&
-        !startsWithLineNumber(lines[index + 1])
-      ) {
-        index++;
-        const continuation = lines[index];
-        if (isStandaloneQuote(continuation)) {
-          parts[parts.length - 1] = `${parts[parts.length - 1]}${continuation}`;
-        } else {
-          parts.push(continuation);
-        }
-      }
-      normalized.push(parts.join(" "));
-      continue;
-    }
-
-    normalized.push(line);
-  }
-
-  return normalized;
-}
-
-function splitPassageForEvidence(text: string) {
-  const lines = text
-    .split("\n")
-    .map((line) => line.trim())
-    .filter(Boolean);
-  const segments: string[] = [];
-  const normalizedLines = normalizeEvidenceLines(lines);
-
-  for (const line of normalizedLines) {
-    if (line.startsWith("|")) {
-      segments.push(line);
-      continue;
-    }
-
-    if (startsWithLineNumber(line)) {
-      segments.push(line);
-      continue;
-    }
-
-    segments.push(...splitEvidenceLine(line));
-  }
-
-  return segments;
-}
-
 export default function QuestPlayPage() {
   const router = useRouter();
   const params = useParams();
@@ -164,6 +77,7 @@ export default function QuestPlayPage() {
   const [currentIdx, setCurrentIdx] = useState(0);
   const [loading, setLoading] = useState(true);
   const [generating, setGenerating] = useState(true);
+  const [generationError, setGenerationError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [sessionComplete, setSessionComplete] = useState(false);
   const [sessionResults, setSessionResults] = useState<{
@@ -174,12 +88,6 @@ export default function QuestPlayPage() {
     rankUp?: string;
     weakKnowledgePoints?: WeakPointSummary[];
     recommendedNextFocus?: WeakPointSummary[];
-    guidedReadingSummary?: {
-      evidenceSparks: number;
-      answerSparks: number;
-      evidenceMatchedCount: number;
-      evidenceExpectedCount: number;
-    };
   } | null>(null);
   const [optionsUnlocked, setOptionsUnlocked] = useState(false);
   const [loadingStatus, setLoadingStatus] = useState("Preparing your challenges…");
@@ -187,8 +95,6 @@ export default function QuestPlayPage() {
   const [reflectionText, setReflectionText] = useState("");
   const [showReflection, setShowReflection] = useState(false);
   const [showAbandonPrompt, setShowAbandonPrompt] = useState(false);
-  const [guidedReadingMode, setGuidedReadingMode] = useState(false);
-  const [guidedReadingStep, setGuidedReadingStep] = useState<"question" | "evidence" | "answer">("answer");
   const [parentHandoffNotice, setParentHandoffNotice] = useState<{
     mageName?: string;
   } | null>(null);
@@ -200,15 +106,18 @@ export default function QuestPlayPage() {
 
   useEffect(() => {
     const profileId = localStorage.getItem("activeProfileId");
+    const designPreview = new URLSearchParams(window.location.search).get("designPreview") === "reading";
+    if (designPreview && region === "Lake of Reflection") {
+      loadReadingDesignPreview(profileId);
+      return;
+    }
     if (!profileId) { router.push("/login"); return; }
+    if (!isQuestRegionEnabled(region)) { router.push(`/quest/${encodeURIComponent(region)}`); return; }
 
     const paramsStr = sessionStorage.getItem("questParams");
     if (!paramsStr) { router.push(`/quest/${encodeURIComponent(region)}`); return; }
 
     const questParams = JSON.parse(paramsStr);
-    const isGuidedReadingLaunch = Boolean(questParams.guidedReading && region === "Lake of Reflection");
-    setGuidedReadingMode(isGuidedReadingLaunch);
-    setGuidedReadingStep(isGuidedReadingLaunch ? "question" : "answer");
     if (questParams.launchSource === "parent_report") {
       setParentHandoffNotice({
         mageName: questParams.launchedForMageName,
@@ -216,6 +125,67 @@ export default function QuestPlayPage() {
     }
     loadProfileAndGenerate(profileId, questParams);
   }, [region, router]);
+
+  async function loadReadingDesignPreview(profileId: string | null) {
+    try {
+      if (profileId) {
+        const profileRes = await fetch(`/api/profile/${profileId}`);
+        const profileData = await profileRes.json();
+        setProfile(profileData.profile);
+      } else {
+        setProfile({
+          mageName: "Young Mage",
+          totalXP: 1280,
+          rank: "Pattern Weaver",
+          quillEnergy: 12,
+        });
+      }
+    } catch {
+      setProfile({
+        mageName: "Young Mage",
+        totalXP: 1280,
+        rank: "Pattern Weaver",
+        quillEnergy: 12,
+      });
+    }
+
+    setQuestions([
+      {
+        question: {
+          questQuestionId: 0,
+          questionIndex: 0,
+          questionText: "Which detail best shows why Mara changes her mind about the clockmaker?",
+          context:
+            "Mara had always hurried past the clockmaker's garden, certain it was only a tangle of brass stems and ticking weeds. On the morning of the storm, however, she noticed the old man kneeling beside a broken mechanical lily. He did not scold the flower for failing. He listened to the faint click inside its petals, adjusted one tiny spring, and waited.\n\nBy noon, rain struck the glass roof in silver lines. The clockmaker opened the gate and invited Mara inside. Every plant moved at a different pace: fern fronds counted seconds, vines measured minutes, and a pear tree released one golden fruit exactly as the town bell rang. Mara realised the garden was not messy at all. It was a patient machine, teaching anyone willing to slow down how to notice time.",
+          passageTitle: "The Clockmaker's Garden",
+          options: [
+            "She sees that the garden is full of expensive brass flowers.",
+            "She watches him repair the lily by listening carefully before acting.",
+            "She hears the town bell ring at noon during the storm.",
+            "She learns that the clockmaker owns a pear tree with golden fruit.",
+          ],
+          correct: "B",
+          explanation: "The detail about listening before adjusting the spring reveals his patience and changes Mara's view.",
+          evidenceQuotes: ["He listened to the faint click inside its petals"],
+          knowledgePointCode: "RC-03",
+          estimatedReadTimeMs: 600,
+          difficulty: "Journeyman",
+        },
+        questionHash: "reading-preview-01",
+        hintsUsed: 0,
+        flagged: false,
+        showHint1: false,
+        showHint2: false,
+      },
+    ]);
+    setQuestSessionId(null);
+    setCurrentIdx(0);
+    setGenerating(false);
+    setLoading(false);
+    setGenerationError(null);
+    setOptionsUnlocked(true);
+    setLoadingStatus("Preparing your challenges…");
+  }
 
   useEffect(() => {
     if (sessionComplete || showReflection) return;
@@ -244,6 +214,7 @@ export default function QuestPlayPage() {
 
   async function loadProfileAndGenerate(profileId: string, questParams: any) {
     try {
+      setGenerationError(null);
       const profileRes = await fetch(`/api/profile/${profileId}`);
       const profileData = await profileRes.json();
       setProfile(profileData.profile);
@@ -256,10 +227,21 @@ export default function QuestPlayPage() {
         body: JSON.stringify(questParams),
       });
       const data = await res.json();
+      if (!res.ok) {
+        throw new Error(
+          typeof data.error === "string"
+            ? data.error
+            : "Question generation failed. Please try again."
+        );
+      }
+
       setQuestSessionId(data.questSessionId ?? null);
 
       const isAR = region === "Forest of Patterns";
       const rawQs: Question[] = data.questions || [];
+      if (rawQs.length === 0) {
+        throw new Error("No questions were generated. Please try again.");
+      }
       if (data.logPath) logPathRef.current = data.logPath;
 
       const states: QuestionState[] = rawQs.map((q: Question) => {
@@ -271,7 +253,6 @@ export default function QuestPlayPage() {
           flagged: false,
           showHint1: false,
           showHint2: false,
-          evidenceSelections: [],
         };
       });
 
@@ -285,6 +266,7 @@ export default function QuestPlayPage() {
       startReadTimer(0, statesWithHints);
     } catch (err) {
       console.error("Failed to generate questions:", err);
+      setGenerationError(err instanceof Error ? err.message : "Question generation failed.");
       setLoading(false);
       setGenerating(false);
     }
@@ -295,13 +277,19 @@ export default function QuestPlayPage() {
     const q = pool[idx];
     if (!q) return;
 
-    setOptionsUnlocked(false);
     // Update start time
     const updated = [...pool];
     updated[idx] = { ...updated[idx], startTimeMs: Date.now() };
     if (qs) setQuestions(updated);
     else setQuestions(updated);
 
+    if (region === "Lake of Reflection") {
+      clearTimeout(unlockTimerRef.current);
+      setOptionsUnlocked(true);
+      return;
+    }
+
+    setOptionsUnlocked(false);
     const minTime = Math.min(q.question.estimatedReadTimeMs || 4000, 5000);
     clearTimeout(unlockTimerRef.current);
     unlockTimerRef.current = setTimeout(() => setOptionsUnlocked(true), minTime);
@@ -340,7 +328,6 @@ export default function QuestPlayPage() {
     }
     setCurrentIdx(idx);
     setShowExplanation(false);
-    setGuidedReadingStep(guidedReadingMode ? "question" : "answer");
   }
 
   function selectAnswer(answer: string) {
@@ -360,23 +347,6 @@ export default function QuestPlayPage() {
     const updated = [...questions];
     updated[currentIdx] = { ...updated[currentIdx], flagged: !updated[currentIdx].flagged };
     setQuestions(updated);
-  }
-
-  function toggleEvidence(segment: string) {
-    if (!guidedReadingMode) return;
-    setQuestions((prev) => {
-      const next = [...prev];
-      const item = next[currentIdx];
-      if (!item) return prev;
-      const exists = item.evidenceSelections.includes(segment);
-      next[currentIdx] = {
-        ...item,
-        evidenceSelections: exists
-          ? item.evidenceSelections.filter((selected) => selected !== segment)
-          : [...item.evidenceSelections, segment],
-      };
-      return next;
-    });
   }
 
   async function loadHint(level: 1 | 2) {
@@ -441,13 +411,6 @@ export default function QuestPlayPage() {
     let totalSparks = 0;
     let correctCount = 0;
     const oldRank = profile?.rank;
-    const guidedReadingSummary = {
-      evidenceSparks: 0,
-      answerSparks: 0,
-      evidenceMatchedCount: 0,
-      evidenceExpectedCount: 0,
-    };
-
     for (const state of questions) {
       try {
         const timeSpentMs =
@@ -466,19 +429,11 @@ export default function QuestPlayPage() {
             firstChoice: state.firstChoice,
             hintsUsed: state.hintsUsed,
             timeSpentMs,
-            guidedReading: guidedReadingMode,
-            evidenceSelections: state.evidenceSelections,
           }),
         });
         const data = await res.json();
         totalSparks += data.sparksEarned || 0;
         if (data.isCorrect) correctCount++;
-        if (data.guidedReading) {
-          guidedReadingSummary.evidenceSparks += data.guidedReading.evidenceSparks || 0;
-          guidedReadingSummary.answerSparks += data.guidedReading.answerSparks || 0;
-          guidedReadingSummary.evidenceMatchedCount += data.guidedReading.evidenceMatchedCount || 0;
-          guidedReadingSummary.evidenceExpectedCount += data.guidedReading.evidenceExpectedCount || 0;
-        }
 
         // Log integrity signals
         if (data.integritySignal) {
@@ -502,7 +457,6 @@ export default function QuestPlayPage() {
       totalSparks,
       correctCount,
       totalCount: questions.length,
-      guidedReadingSummary: guidedReadingMode ? guidedReadingSummary : undefined,
     });
     setSubmitting(false);
   }
@@ -568,7 +522,6 @@ export default function QuestPlayPage() {
         wisdomEarned: completionData.summary.wisdomEarned || 0,
         weakKnowledgePoints: completionData.weakKnowledgePoints,
         recommendedNextFocus: completionData.recommendedNextFocus,
-        guidedReadingSummary: sessionResults?.guidedReadingSummary,
       });
     }
 
@@ -580,21 +533,19 @@ export default function QuestPlayPage() {
   const isAR = region === "Forest of Patterns";
   const isRC = region === "Lake of Reflection";
   const answeredCount = questions.filter((q) => q.userAnswer).length;
-  const guidedReadingActive = guidedReadingMode && isRC;
-  const evidenceSegments = current?.question.context ? splitPassageForEvidence(current.question.context) : [];
 
   function restartSession() {
     setQuestions([]);
     setCurrentIdx(0);
     setLoading(true);
     setGenerating(true);
+    setGenerationError(null);
     setSubmitting(false);
     setSessionComplete(false);
     setSessionResults(null);
     setOptionsUnlocked(false);
     setLoadingStatus("Preparing your challenges…");
     setShowExplanation(false);
-    setGuidedReadingStep(guidedReadingMode ? "question" : "answer");
     setReflectionText("");
     setShowReflection(false);
     setQuestSessionId(null);
@@ -682,37 +633,6 @@ export default function QuestPlayPage() {
               {sessionResults.correctCount} / {sessionResults.totalCount} correct
             </p>
           </div>
-
-          {sessionResults.guidedReadingSummary && (
-            <div
-              className="mb-8 grid grid-cols-1 md:grid-cols-3 gap-3 text-left"
-            >
-              <div className="rounded-2xl p-5" style={{ background: "#16213B", border: "1px solid #6BA3D655" }}>
-                <p className="text-xs uppercase tracking-widest mb-2" style={{ color: "#6BA3D6" }}>
-                  Evidence Sparks
-                </p>
-                <p className="text-3xl font-bold" style={{ color: "#A8D4F0" }}>
-                  +{sessionResults.guidedReadingSummary.evidenceSparks}
-                </p>
-              </div>
-              <div className="rounded-2xl p-5" style={{ background: "#1E2E5A", border: "1px solid #B68A3A33" }}>
-                <p className="text-xs uppercase tracking-widest mb-2" style={{ color: "#B68A3A" }}>
-                  Answer Sparks
-                </p>
-                <p className="text-3xl font-bold" style={{ color: "#E7C777" }}>
-                  +{sessionResults.guidedReadingSummary.answerSparks}
-                </p>
-              </div>
-              <div className="rounded-2xl p-5" style={{ background: "#16213B", border: "1px solid #6BA3D655" }}>
-                <p className="text-xs uppercase tracking-widest mb-2" style={{ color: "#6BA3D6" }}>
-                  Evidence Found
-                </p>
-                <p className="text-3xl font-bold" style={{ color: "#A8D4F0" }}>
-                  {sessionResults.guidedReadingSummary.evidenceMatchedCount}/{sessionResults.guidedReadingSummary.evidenceExpectedCount}
-                </p>
-              </div>
-            </div>
-          )}
 
           {sessionResults.weakKnowledgePoints && sessionResults.weakKnowledgePoints.length > 0 && (
             <div
@@ -880,13 +800,59 @@ export default function QuestPlayPage() {
     );
   }
 
-  if (!current) return null;
+  if (generationError || !current) {
+    return (
+      <div className="min-h-screen" style={{ background: "#0F1C3F" }}>
+        <GameNav profile={profile} />
+        <main className="max-w-xl mx-auto px-6 py-20 text-center">
+          <div className="text-6xl mb-6">⚠️</div>
+          <h1 className="text-2xl font-bold mb-3" style={{ color: "#E7C777", fontFamily: "Georgia, serif" }}>
+            The Archive could not prepare this quest
+          </h1>
+          <p className="mb-8" style={{ color: "#EADFC8", lineHeight: 1.7 }}>
+            {generationError ?? "No questions were available for this run."}
+          </p>
+          <div className="flex gap-3">
+            <button
+              onClick={restartSession}
+              className="flex-1 py-3 rounded-xl font-bold transition-all hover:scale-[1.02]"
+              style={{
+                background: "linear-gradient(135deg, #B68A3A, #E7C777)",
+                color: "#0F1C3F",
+                fontFamily: "Georgia, serif",
+              }}
+            >
+              Try again
+            </button>
+            <Link
+              href={`/quest/${encodeURIComponent(region)}`}
+              className="flex-1 py-3 rounded-xl font-bold transition-all hover:opacity-90"
+              style={{
+                background: "transparent",
+                border: "1px solid #B68A3A",
+                color: "#E7C777",
+                fontFamily: "Georgia, serif",
+              }}
+            >
+              Change setup
+            </Link>
+          </div>
+        </main>
+      </div>
+    );
+  }
 
   return (
-    <div className="min-h-screen" style={{ background: "#0F1C3F" }}>
+    <div
+      className="min-h-screen"
+      style={{
+        background:
+          "radial-gradient(circle at 16% 0%, rgba(107,180,196,0.13), transparent 30%), linear-gradient(180deg, #07142E 0%, #0B1733 55%, #081229 100%)",
+      }}
+    >
       <GameNav profile={profile} />
 
-      <main className="max-w-6xl mx-auto px-6 py-8">
+      <main className="max-w-7xl mx-auto px-5 py-6 sm:px-6 lg:px-8">
         {showAbandonPrompt && (
           <div
             className="fixed inset-0 z-50 flex items-center justify-center px-6"
@@ -949,36 +915,51 @@ export default function QuestPlayPage() {
           </div>
         )}
 
-        {/* Top Bar */}
-        <div className="flex items-center justify-between mb-6">
-          <div className="flex items-center gap-4">
+        {/* Quest workspace status */}
+        <div
+          className="mb-4 rounded-lg p-4"
+          style={{
+            background: "linear-gradient(135deg, rgba(20,43,84,0.92), rgba(10,25,55,0.94))",
+            border: "1px solid rgba(231,199,119,0.22)",
+          }}
+        >
+          <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+            <div className="flex flex-wrap items-center gap-3">
             <button
               onClick={() => setShowAbandonPrompt(true)}
-              className="px-3 py-1.5 rounded-lg text-xs font-semibold"
-              style={{ background: "#1A2545", color: "#F5A39A", border: "1px solid #C84B31" }}
+              className="rounded-md px-3 py-2 text-xs font-semibold transition hover:opacity-90"
+              style={{ background: "rgba(200,75,49,0.14)", color: "#F5A39A", border: "1px solid rgba(200,75,49,0.5)" }}
             >
               Back
             </button>
-            <span style={{ color: "#B68A3A" }} className="text-sm">
-              Question {currentIdx + 1} of {questions.length}
-            </span>
+              <div>
+                <p className="text-xs uppercase" style={{ color: "#73CBE5", letterSpacing: "0.1em" }}>
+                  {isRC ? "Lake of Reflection" : region}
+                </p>
+                <h1 className="text-xl font-bold" style={{ color: "#F1D78A", fontFamily: "Georgia, serif" }}>
+                  Question {currentIdx + 1} of {questions.length}
+                </h1>
+              </div>
             {current.question.knowledgePointCode && (
               <span
-                className="text-xs px-2 py-0.5 rounded"
-                style={{ background: "#1E2E5A", color: "#B68A3A", border: "1px solid #B68A3A33" }}
+                  className="rounded-md px-3 py-1.5 text-xs"
+                  style={{ background: "rgba(234,223,200,0.08)", color: "#E7C777", border: "1px solid rgba(231,199,119,0.24)" }}
               >
                 {current.question.knowledgePointCode}
               </span>
             )}
           </div>
-          <div className="flex items-center gap-3">
-            {/* Calm countdown */}
+            <div className="flex flex-wrap items-center gap-3">
             {(() => {
               const r = 14;
               const circ = 2 * Math.PI * r;
               const progress = countdown / 60;
               return (
-                <div className="flex items-center gap-1.5" title={`${countdown}s remaining`}>
+                  <div
+                    className="flex items-center gap-2 rounded-md px-3 py-1.5"
+                    title={`${countdown}s remaining`}
+                    style={{ background: "rgba(5,16,38,0.45)", border: "1px solid rgba(234,223,200,0.12)" }}
+                  >
                   <svg width="36" height="36" style={{ transform: "rotate(-90deg)" }}>
                     <circle cx="18" cy="18" r={r} fill="none" stroke="#1E2E5A" strokeWidth="3" />
                     <circle
@@ -992,7 +973,7 @@ export default function QuestPlayPage() {
                       style={{ transition: "stroke-dashoffset 1s linear" }}
                     />
                   </svg>
-                  <span className="text-sm tabular-nums" style={{ color: "#B68A3A", minWidth: "2ch" }}>
+                    <span className="text-sm tabular-nums" style={{ color: "#E7C777", minWidth: "2ch" }}>
                     {countdown}
                   </span>
                 </div>
@@ -1000,34 +981,36 @@ export default function QuestPlayPage() {
             })()}
             <button
               onClick={toggleFlag}
-              className="p-2 rounded-lg text-sm transition-all"
+                className="rounded-md px-4 py-2 text-sm font-semibold transition hover:opacity-90"
               style={{
-                background: current.flagged ? "#B68A3A22" : "transparent",
-                color: current.flagged ? "#E7C777" : "#B68A3A",
+                  background: current.flagged ? "rgba(231,199,119,0.18)" : "rgba(234,223,200,0.06)",
+                  border: "1px solid rgba(231,199,119,0.26)",
+                  color: current.flagged ? "#E7C777" : "#B68A3A",
               }}
             >
-              {current.flagged ? "⚑ Flagged" : "⚑ Flag"}
+                {current.flagged ? "Saved for review" : "Save for review"}
             </button>
+            </div>
           </div>
         </div>
 
-        {/* Crystal Navigator */}
-        <div className="flex items-center gap-1 flex-wrap mb-6">
+        {/* Question rail */}
+        <div className="mb-5 flex items-center gap-2 overflow-x-auto pb-1">
           {questions.map((q, i) => (
             <button
               key={i}
               onClick={() => navigateTo(i)}
-              className="w-8 h-8 rounded-full text-xs font-bold transition-all hover:scale-110 border"
+              className="h-8 min-w-8 rounded-full border text-xs font-bold transition hover:-translate-y-0.5 focus:outline-none focus:ring-2 focus:ring-[#E7C777]"
               style={{
                 background: i === currentIdx
                   ? "#E7C777"
                   : q.userAnswer
-                  ? "#2E4A7A"
+                  ? "rgba(107,180,196,0.22)"
                   : q.flagged
-                  ? "#B68A3A33"
-                  : "#1E2E5A",
-                color: i === currentIdx ? "#0F1C3F" : "#EADFC8",
-                borderColor: i === currentIdx ? "#E7C777" : q.flagged ? "#B68A3A" : "#B68A3A22",
+                  ? "rgba(231,199,119,0.16)"
+                  : "rgba(234,223,200,0.06)",
+                color: i === currentIdx ? "#0F1C3F" : q.userAnswer ? "#A9E2EE" : "#EADFC8",
+                borderColor: i === currentIdx ? "#E7C777" : q.flagged ? "#B68A3A" : "rgba(234,223,200,0.14)",
               }}
             >
               {q.flagged && !q.userAnswer ? "⚑" : i + 1}
@@ -1035,130 +1018,85 @@ export default function QuestPlayPage() {
           ))}
         </div>
 
-        {/* RC Split Layout: passage left, question+options right */}
+        {/* RC Reading Workspace */}
         {isRC && current.question.context ? (
-          <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,4fr)_minmax(280px,1fr)] gap-4 mb-6">
-            {/* Left: Passage */}
+          <div className="mb-5 grid grid-cols-1 gap-5 xl:grid-cols-[minmax(0,1.15fr)_minmax(380px,0.85fr)]">
             <div
-              className="min-w-0 p-6 rounded-xl text-lg leading-relaxed overflow-y-auto"
+              className="min-w-0 overflow-hidden rounded-lg"
               style={{
-                background: "#1A2545",
-                border: "1px solid #B68A3A33",
-                color: "#EADFC8",
-                maxHeight: "70vh",
+                background: "linear-gradient(180deg, rgba(239,230,213,0.98), rgba(220,205,177,0.98))",
+                border: "1px solid rgba(231,199,119,0.42)",
+                boxShadow: "0 24px 60px rgba(0,0,0,0.26)",
               }}
             >
-              {current.question.passageTitle && (
-                <p className="font-bold mb-2" style={{ color: "#E7C777" }}>
-                  {current.question.passageTitle}
-                </p>
-              )}
-              {guidedReadingActive && guidedReadingStep === "question" ? (
-                <div className="flex min-h-[320px] items-center justify-center text-center">
-                  <p className="max-w-md text-base" style={{ color: "#B68A3A", lineHeight: 1.8 }}>
-                    Read the question first. The passage will open when you are ready to hunt for related information.
+              <div
+                className="flex flex-wrap items-center justify-between gap-3 border-b px-5 py-4"
+                style={{ borderColor: "rgba(15,28,63,0.16)" }}
+              >
+                <div>
+                  <p className="text-xs uppercase" style={{ color: "#2E7890", letterSpacing: "0.12em" }}>
+                    Passage
                   </p>
+                  <h2 className="mt-1 text-2xl font-bold" style={{ color: "#15203D", fontFamily: "Georgia, serif" }}>
+                    {current.question.passageTitle || "Lake of Reflection"}
+                  </h2>
                 </div>
-              ) : guidedReadingActive ? (
-                <div className="space-y-3">
-                  {evidenceSegments.map((segment, index) => {
-                    const selected = current.evidenceSelections.includes(segment);
-                    return (
-                      <button
-                        key={`${segment}-${index}`}
-                        onClick={() => toggleEvidence(segment)}
-                        className="block w-full rounded-xl px-4 py-3 text-left transition-all hover:opacity-90"
-                        style={{
-                          background: selected ? "#B68A3A33" : "rgba(15, 28, 63, 0.35)",
-                          border: `1px solid ${selected ? "#E7C777" : "#B68A3A22"}`,
-                          color: selected ? "#FFF4CF" : "#EADFC8",
-                          lineHeight: 1.8,
-                        }}
-                      >
-                        {segment}
-                      </button>
-                    );
-                  })}
-                </div>
-              ) : (
+              </div>
+              <div
+                className="quest-passage prose max-w-none overflow-y-auto px-5 py-5 text-base leading-8 sm:px-7"
+                style={{
+                  color: "#1A2545",
+                  maxHeight: "min(62vh, 620px)",
+                  fontFamily: "Georgia, serif",
+                }}
+              >
                 <MarkdownContext text={current.question.context} />
-              )}
+                {current.question.structuredVisual != null ? (
+                  <StructuredVisual
+                    data={current.question.structuredVisual}
+                    className="mt-5 rounded-md border p-4"
+                  />
+                ) : null}
+              </div>
             </div>
 
-            {/* Right: Question + Options */}
-            <div className="min-w-0 flex flex-col gap-3">
+            <aside className="min-w-0">
               <div
-                className="p-5 rounded-2xl"
-                style={{ background: "#1E2E5A", border: "1px solid #B68A3A44" }}
+                className="rounded-lg p-5"
+                style={{
+                  background: "linear-gradient(160deg, rgba(20,43,84,0.96), rgba(10,25,55,0.98))",
+                  border: "1px solid rgba(107,180,196,0.28)",
+                  boxShadow: "0 24px 60px rgba(0,0,0,0.22)",
+                }}
               >
-                {guidedReadingActive && (
-                  <div className="mb-4 grid grid-cols-3 gap-2">
-                    {[
-                      { key: "question", label: "1 Read" },
-                      { key: "evidence", label: "2 Mark" },
-                      { key: "answer", label: "3 Answer" },
-                    ].map((step) => (
-                      <button
-                        key={step.key}
-                        onClick={() => setGuidedReadingStep(step.key as "question" | "evidence" | "answer")}
-                        className="rounded-lg px-2 py-2 text-xs font-bold"
-                        style={{
-                          background: guidedReadingStep === step.key ? "#6BA3D6" : "#0F1C3F",
-                          color: guidedReadingStep === step.key ? "#0F1C3F" : "#A8D4F0",
-                          border: "1px solid #6BA3D655",
-                        }}
-                      >
-                        {step.label}
-                      </button>
-                    ))}
-                  </div>
-                )}
+                <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+                  <span className="text-xs uppercase" style={{ color: "#73CBE5", letterSpacing: "0.1em" }}>
+                    Answer panel
+                  </span>
+                  <span className="text-sm" style={{ color: "rgba(234,223,200,0.68)" }}>
+                    {answeredCount}/{questions.length} answered
+                  </span>
+                </div>
                 <p
-                  className="text-xl leading-relaxed mb-5"
-                  style={{ color: "#EADFC8", fontFamily: "Georgia, serif" }}
+                  className="mb-5 text-xl leading-8"
+                  style={{ color: "#F1D78A", fontFamily: "Georgia, serif" }}
                 >
                   {current.question.questionText}
                 </p>
 
-                {guidedReadingActive && guidedReadingStep === "question" && (
-                  <button
-                    onClick={() => setGuidedReadingStep("evidence")}
-                    className="w-full rounded-xl py-3 font-bold"
-                    style={{ background: "#6BA3D6", color: "#0F1C3F" }}
+                {!optionsUnlocked && (
+                  <div
+                    className="rounded-md px-4 py-5 text-center"
+                    style={{ background: "rgba(5,16,38,0.45)", border: "1px solid rgba(231,199,119,0.18)" }}
                   >
-                    Open passage and mark evidence
-                  </button>
-                )}
-
-                {guidedReadingActive && guidedReadingStep === "evidence" && (
-                  <div className="space-y-4">
-                    <div
-                      className="rounded-xl p-4 text-sm"
-                      style={{ background: "#0F1C3F", border: "1px solid #6BA3D655", color: "#EADFC8", lineHeight: 1.7 }}
-                    >
-                      Mark the sentence or row that helps answer this question. Finding the related information is worth more than choosing the option.
-                    </div>
-                    <button
-                      onClick={() => setGuidedReadingStep("answer")}
-                      disabled={current.evidenceSelections.length === 0}
-                      className="w-full rounded-xl py-3 font-bold disabled:opacity-40"
-                      style={{ background: "#6BA3D6", color: "#0F1C3F" }}
-                    >
-                      Answer using {current.evidenceSelections.length} marked clue{current.evidenceSelections.length === 1 ? "" : "s"}
-                    </button>
-                  </div>
-                )}
-
-                {(!guidedReadingActive || guidedReadingStep === "answer") && !optionsUnlocked && (
-                  <div className="text-center py-4">
-                    <p className="text-sm animate-pulse" style={{ color: "#B68A3A" }}>
-                      📖 Reading the question…
+                    <p className="text-sm animate-pulse" style={{ color: "#E7C777" }}>
+                      Reading window opening…
                     </p>
                   </div>
                 )}
 
-                {(!guidedReadingActive || guidedReadingStep === "answer") && optionsUnlocked && (
-                  <div className="space-y-2">
+                {optionsUnlocked && (
+                  <div className="space-y-3">
                     {(current.question.options || []).map((opt, i: number) => {
                       const label = getOptionLabel(i);
                       const isSelected = current.userAnswer === label;
@@ -1166,23 +1104,26 @@ export default function QuestPlayPage() {
                         <button
                           key={i}
                           onClick={() => selectAnswer(label)}
-                          className="w-full text-left px-4 py-3 rounded-xl transition-all hover:opacity-90 text-lg"
+                          className="group w-full rounded-md px-4 py-3 text-left transition hover:-translate-y-0.5 focus:outline-none focus:ring-2 focus:ring-[#E7C777]"
                           style={{
-                            background: isSelected ? "#B68A3A22" : "#0F1C3F",
-                            border: `2px solid ${isSelected ? "#E7C777" : "#B68A3A44"}`,
+                            background: isSelected ? "rgba(231,199,119,0.18)" : "rgba(5,16,38,0.48)",
+                            border: `1px solid ${isSelected ? "#E7C777" : "rgba(234,223,200,0.14)"}`,
                             color: "#EADFC8",
-                            fontFamily: "Georgia, serif",
                           }}
                         >
-                          <span className="font-bold mr-2" style={{ color: "#B68A3A" }}>{label}.</span>
-                          {typeof opt === "string" ? opt.replace(/^[A-D]\.\s*/, "") : JSON.stringify(opt)}
+                          <span className="mr-3 inline-grid h-7 w-7 place-items-center rounded" style={{ background: isSelected ? "#E7C777" : "rgba(107,180,196,0.14)", color: isSelected ? "#081229" : "#73CBE5" }}>
+                            {label}
+                          </span>
+                          <span className="text-base leading-7">
+                            {typeof opt === "string" ? opt.replace(/^[A-D]\.\s*/, "") : JSON.stringify(opt)}
+                          </span>
                         </button>
                       );
                     })}
                   </div>
                 )}
               </div>
-            </div>
+            </aside>
           </div>
         ) : (
           <>
@@ -1319,7 +1260,7 @@ export default function QuestPlayPage() {
         )}
 
         {/* Hint Scrolls */}
-        {optionsUnlocked && (
+        {!isRC && optionsUnlocked && (
           <div className="mb-6">
             <div className="flex gap-3">
               <button

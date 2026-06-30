@@ -64,9 +64,58 @@ export function optionLetter(index: number): OptionLetter {
   return (["A", "B", "C", "D"][index] ?? "A") as OptionLetter;
 }
 
+function stripOptionPrefix(value: string) {
+  return value.replace(/^\s*[A-D][.)]\s*/i, "").trim();
+}
+
+function optionSignature(value: string) {
+  return stripOptionPrefix(value).toLowerCase();
+}
+
+function nearbyDistractor(correctValue: string, used: Set<string>) {
+  const numericMatch = correctValue.match(/^(-?\d+(?:\.\d+)?)(.*)$/);
+  if (!numericMatch) return undefined;
+
+  const base = Number(numericMatch[1]);
+  const suffix = numericMatch[2] ?? "";
+  const offsets = [-3, -2, -1, 1, 2, 3, 4, 5, 10];
+  for (const offset of offsets) {
+    const candidateNumber = base + offset;
+    if (!Number.isFinite(candidateNumber) || candidateNumber < 0) continue;
+    const candidate = `${candidateNumber}${suffix}`;
+    const signature = optionSignature(candidate);
+    if (!used.has(signature)) return candidate;
+  }
+
+  return undefined;
+}
+
+function uniqueTextOptions(correctValue: string, distractors: string[]) {
+  const used = new Set([optionSignature(correctValue)]);
+  const result: string[] = [];
+
+  for (const distractor of distractors) {
+    const signature = optionSignature(distractor);
+    if (!used.has(signature)) {
+      used.add(signature);
+      result.push(distractor);
+      continue;
+    }
+
+    const fallback = nearbyDistractor(correctValue, used);
+    if (!fallback) {
+      throw new Error(`Could not create a unique distractor for ${correctValue}`);
+    }
+    used.add(optionSignature(fallback));
+    result.push(fallback);
+  }
+
+  return result;
+}
+
 export function arrangeTextOptions(correctValue: string, distractors: string[], variant: number) {
   const correctIndex = variant % 4;
-  const values = distractors.slice(0, 3);
+  const values = uniqueTextOptions(correctValue, distractors.slice(0, 3));
   values.splice(correctIndex, 0, correctValue);
   return {
     options: values.map((value, index) => `${optionLetter(index)}. ${value}`),

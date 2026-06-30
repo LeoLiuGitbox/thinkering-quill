@@ -27,6 +27,8 @@ function buildStimulusInstruction(difficulty: SessionDifficulty): string {
 - Difficulty controls stimulus complexity only: ${STIMULUS_COMPLEXITY[difficulty]}
 - The student should first understand the unfamiliar material, then answer questions from it.
 - Do not generate isolated textbook prompts, standard drills, warmups, or questions solvable without the stimulus.
+- For RC visual stimulus material, include structuredVisual when the stimulus is a data display. Supported types: data_table | bar_chart | timeline | opinion_grid.
+- Do not use image URLs or fake image placeholders. Represent charts, timelines, and opinion sets as structuredVisual data plus a short text context.
 - Keep the selected difficulty label, but make the surface format look like an ASET sample-test booklet.`;
 }
 
@@ -441,7 +443,8 @@ GENRE-SPECIFIC FORMAT RULES:
 - Non-fiction / informational: May include a short embedded table (use | separators with a header row) for RC-06.
 
 QUESTION RULES:
-- 3–5 questions per passage
+- For ordinary quest practice, generate one substantial passage with several questions.
+- 3–10 questions per passage, depending on the requested quest length.
 - Each question targets a specific RC knowledge point
 - 4 options (A–D), exactly one correct
 - EVERY passage must include exactly 1 RC-03 inference question
@@ -530,7 +533,7 @@ export function buildRCBatchPrompt(params: {
   - At least 1 passage must be fiction, poetry, or drama
   - At least 1 passage must contain an embedded table or chart (RC-06)
   - Vary genres — do not repeat the same genre twice in a batch`
-    : `GENRE: Choose a varied genre (fiction, non-fiction, poetry, or drama). Include an embedded table if RC-06 is in the knowledge point mix.`;
+    : `GENRE: Choose one strong passage genre (fiction, non-fiction, poetry, drama, response list, or visual-literacy prose). Include an embedded table if RC-06 is in the knowledge point mix.`;
 
   return `${buildPackCountInstruction(totalQuestionTarget, questionsPerPassage)} for Reading Comprehension.
 
@@ -541,7 +544,7 @@ ${buildStimulusInstruction(difficulty)}
 
 ${genreInstruction}
 
-Distribute questions across the target knowledge points listed above. EVERY passage must include exactly 1 RC-03 (inference) question.
+Distribute questions across the target knowledge points listed above. For a single-passage quest, all ${totalQuestionTarget} questions must use the same stimulusText. EVERY passage must include exactly 1 RC-03 (inference) question.
 Ensure RC-03 questions require genuine deduction — the answer must not appear verbatim in the passage.
 If the batch knowledge point mix includes RC-07, the passage must be narrative fiction or poetry.
 If the batch knowledge point mix includes RC-09, the passage must be of type "cartoon" (describe visually in prose).
@@ -575,8 +578,9 @@ OUTPUT FORMAT — a JSON array of stimulus set objects:
 
 Hard constraints:
 - The nested questions across all stimulus sets must total exactly ${totalQuestionTarget}.
+- For quest practice, use exactly ${passageCount} stimulus set(s). If ${passageCount} is 1, return exactly one passage with ${totalQuestionTarget} questions.
 - Every question must rely on the shared stimulusText.
-- Keep evidenceQuotes exact and short so Guided Reading can mark related information.
+- Keep evidenceQuotes exact and short as review support; the student should answer in normal passage-and-questions mode.
 - Do not output fake image placeholders such as "Figure 1: a cartoon..." because the app will not render an image.
   For cartoon/visual literacy, write "Scene description:" followed by a complete prose description.
 estimatedReadTimeMs for RC: 15000–35000 (includes passage reading time for first question; 8000–15000 for follow-up questions on the same passage).`;

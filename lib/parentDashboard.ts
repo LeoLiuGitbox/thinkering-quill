@@ -42,6 +42,7 @@ const PARENT_PROFILE_SELECT = {
       questionCount: true,
       correctCount: true,
       startedAt: true,
+      completedAt: true,
     },
     orderBy: { startedAt: "desc" as const },
   },
@@ -159,12 +160,11 @@ function buildQuestStatistics(profile: any) {
   );
 
   const difficultyCounts = new Map<string, number>();
-  const regionDifficultyMap = new Map<
+  const subjectMap = new Map<
     string,
     {
       region: string;
       regionLabel: string;
-      difficulty: string;
       questCount: number;
       questionCount: number;
       correctCount: number;
@@ -195,13 +195,12 @@ function buildQuestStatistics(profile: any) {
       (difficultyCounts.get(session.difficulty) ?? 0) + 1
     );
 
-    const key = `${session.region}|${session.difficulty}`;
+    const key = session.region;
     const existing =
-      regionDifficultyMap.get(key) ??
+      subjectMap.get(key) ??
       {
         region: session.region,
         regionLabel: REGION_LABELS[session.region] ?? session.region,
-        difficulty: session.difficulty,
         questCount: 0,
         questionCount: 0,
         correctCount: 0,
@@ -214,7 +213,7 @@ function buildQuestStatistics(profile: any) {
     existing.accuracyPct = Math.round(
       (existing.correctCount / Math.max(existing.questionCount, 1)) * 100
     );
-    regionDifficultyMap.set(key, existing);
+    subjectMap.set(key, existing);
 
     const weekStart = getPerthWeekStart(session.completedAt ?? session.startedAt);
     if (recentWeekStarts.has(weekStart)) {
@@ -312,10 +311,9 @@ function buildQuestStatistics(profile: any) {
         questCount,
       })
     ),
-    regionDifficultyRows: Array.from(regionDifficultyMap.values()).sort((a, b) => {
-      if (a.regionLabel !== b.regionLabel) return a.regionLabel.localeCompare(b.regionLabel);
-      return a.difficulty.localeCompare(b.difficulty);
-    }),
+    subjectRows: Array.from(subjectMap.values()).sort((a, b) =>
+      a.regionLabel.localeCompare(b.regionLabel)
+    ),
     knowledgePointRows: Array.from(groupMap.values()).sort((a, b) => {
       if (a.region !== b.region) return a.region.localeCompare(b.region);
       if (a.difficulty !== b.difficulty) return a.difficulty.localeCompare(b.difficulty);

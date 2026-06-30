@@ -113,6 +113,7 @@ function buildPreflightPayload(questions: UnknownRecord[]) {
     options: getOptions(question).map(optionText),
     correct: typeof question.correct === "string" ? question.correct : "",
     explanation: typeof question.explanation === "string" ? question.explanation : "",
+    structuredVisual: isRecord(question.structuredVisual) ? question.structuredVisual : undefined,
     knowledgePointCode:
       typeof question.knowledgePointCode === "string" ? question.knowledgePointCode : "",
     difficulty: typeof question.difficulty === "string" ? question.difficulty : "",
@@ -151,6 +152,7 @@ function mergeRepairedQuestions(
         typeof item.explanation === "string" && item.explanation.trim()
           ? item.explanation
           : base.explanation,
+      structuredVisual: isRecord(item.structuredVisual) ? item.structuredVisual : base.structuredVisual,
     });
   });
 }
@@ -196,6 +198,8 @@ Rules:
 - If the stated correct answer is wrong, change correct to the actual correct letter.
 - If the explanation identifies a different option than correct, solve the question and make correct and explanation agree.
 - If no option matches the actual answer, minimally edit the options so exactly one option is correct.
+- For RC questions, explanation must include a concrete evidence reference, a judgement reason, and why the distractors fail.
+- For visual RC questions, name the exact row, column, label, chart value, timeline point, or opinion card that proves the answer.
 - For ratio/recipe questions, labels must identify all quantities and the correct answer must match the ratio and total.
 - For set/Venn questions, pairwise intersections must explicitly say either "including those who chose all three" or "only".
 - Do not lower the difficulty or change the knowledge point.
@@ -212,7 +216,8 @@ Required output item shape:
   "questionText": "repaired question text",
   "options": ["A. ...", "B. ...", "C. ...", "D. ..."],
   "correct": "A",
-  "explanation": "explanation that proves the correct option and rejects the ambiguity"
+  "explanation": "Evidence: ... Correct answer reason: ... Distractor check: A ... B ... C ... D ...",
+  "structuredVisual": { "type": "data_table | bar_chart | timeline | opinion_grid", "title": "optional", "...": "preserve existing structured visual data when present" }
 }`;
 
   const repairedRaw = await chat(system, user, 8192);

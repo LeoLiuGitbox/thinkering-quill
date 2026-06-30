@@ -34,13 +34,11 @@ const AURA_ICON: Record<string, string> = {
 };
 
 const NAV_ITEMS = [
-  { href: "/home", label: "Archive Hall", icon: "🏛️" },
-  { href: "/hall", label: "Mage Hall", icon: "🏰" },
-  { href: "/map", label: "World Map", icon: "🗺️" },
-  { href: "/oracle", label: "Oracle", icon: "🔮" },
-  { href: "/tome", label: "Wizard's Tome", icon: "📖" },
-  { href: "/journal", label: "Field Journal", icon: "📔" },
-  { href: "/vault", label: "Artifact Vault", icon: "💎" },
+  { href: "/home", label: "Home", icon: "🏛️" },
+  { href: "/quest/Lake%20of%20Reflection", label: "Reading", icon: "📖" },
+  { href: "/writing", label: "Writing", icon: "✍️" },
+  { href: "/tournament", label: "Tournament", icon: "🏆" },
+  { href: "/tome", label: "Report", icon: "📊" },
 ];
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -89,9 +87,10 @@ export default function GameNav({ profile: profileRaw, isProtected, protectedLab
       <nav
         className="sticky top-0 z-50 flex items-center justify-between px-6 py-3 border-b"
         style={{
-          background: "#0F1C3F",
-          borderColor: "#B68A3A44",
+          background: "rgba(7, 20, 46, 0.94)",
+          borderColor: "rgba(231, 199, 119, 0.22)",
           backdropFilter: "blur(10px)",
+          boxShadow: "0 12px 36px rgba(0,0,0,0.22)",
         }}
       >
       {/* Logo */}
@@ -110,10 +109,11 @@ export default function GameNav({ profile: profileRaw, isProtected, protectedLab
           <button
             key={item.href}
             onClick={() => requestNavigation(item.href)}
-            className="flex items-center gap-1.5 px-3 py-2 rounded-lg text-sm transition-all duration-200 hover:opacity-100"
+            className="flex items-center gap-1.5 px-3 py-2 rounded-md text-sm transition-all duration-200 hover:opacity-100"
             style={{
               color: pathname === item.href ? "#E7C777" : "#EADFC8",
-              background: pathname === item.href ? "#1E2E5A" : "transparent",
+              background: pathname === item.href ? "rgba(234,223,200,0.08)" : "transparent",
+              border: pathname === item.href ? "1px solid rgba(231,199,119,0.22)" : "1px solid transparent",
               opacity: pathname === item.href ? 1 : 0.7,
             }}
           >
@@ -142,10 +142,10 @@ export default function GameNav({ profile: profileRaw, isProtected, protectedLab
             {/* Avatar + Aura */}
             <button
               onClick={() => setMenuOpen(!menuOpen)}
-              className="relative flex items-center gap-2 px-3 py-1.5 rounded-xl transition-all hover:opacity-90"
+              className="relative flex items-center gap-2 px-3 py-1.5 rounded-md transition-all hover:opacity-90"
               style={{
-                background: "#1E2E5A",
-                border: `1px solid #B68A3A44`,
+                background: "rgba(234,223,200,0.08)",
+                border: "1px solid rgba(231,199,119,0.22)",
               }}
             >
               <div
@@ -171,8 +171,8 @@ export default function GameNav({ profile: profileRaw, isProtected, protectedLab
             {/* Dropdown menu */}
             {menuOpen && (
               <div
-                className="absolute top-14 right-4 rounded-xl shadow-xl z-50 p-2 min-w-48"
-                style={{ background: "#1E2E5A", border: "1px solid #B68A3A" }}
+                className="absolute top-14 right-4 rounded-lg shadow-xl z-50 p-2 min-w-48"
+                style={{ background: "#142B54", border: "1px solid rgba(231,199,119,0.24)" }}
               >
                 <button
                   onClick={() => requestNavigation("/hall")}
@@ -241,7 +241,7 @@ export default function GameNav({ profile: profileRaw, isProtected, protectedLab
       {menuOpen && (
         <div
           className="md:hidden absolute top-14 left-0 right-0 border-b z-50 p-4"
-          style={{ background: "#0F1C3F", borderColor: "#B68A3A44" }}
+          style={{ background: "rgba(7, 20, 46, 0.98)", borderColor: "rgba(231,199,119,0.22)" }}
         >
           {NAV_ITEMS.map((item) => (
             <button
@@ -263,8 +263,8 @@ export default function GameNav({ profile: profileRaw, isProtected, protectedLab
           style={{ background: "rgba(15, 28, 63, 0.84)", backdropFilter: "blur(3px)" }}
         >
           <div
-            className="w-full max-w-md rounded-3xl p-6"
-            style={{ background: "#1A2545", border: "1px solid #C84B31" }}
+            className="w-full max-w-md rounded-lg p-6"
+            style={{ background: "#142B54", border: "1px solid #C84B31" }}
           >
             <p className="text-xs uppercase tracking-[0.22em] mb-2" style={{ color: "#F5A39A" }}>
               Leave Active {CHALLENGE_TITLE[challengeLabel] ?? "Session"}
@@ -279,14 +279,14 @@ export default function GameNav({ profile: profileRaw, isProtected, protectedLab
             <div className="flex gap-3">
               <button
                 onClick={() => setPendingHref(null)}
-                className="flex-1 rounded-xl py-3 font-bold"
+                className="flex-1 rounded-md py-3 font-bold"
                 style={{ border: "1px solid #B68A3A55", color: "#E7C777" }}
               >
                 Return to {challengeLabel}
               </button>
               <button
                 onClick={abandonAndNavigate}
-                className="flex-1 rounded-xl py-3 font-bold"
+                className="flex-1 rounded-md py-3 font-bold"
                 style={{ background: "#C84B31", color: "#FDF1E1" }}
               >
                 Abandon and leave

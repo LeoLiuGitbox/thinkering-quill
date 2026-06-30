@@ -5,28 +5,17 @@ import { useRouter, useParams } from "next/navigation";
 import Link from "next/link";
 import GameNav from "@/components/layout/GameNav";
 import { ALL_KNOWLEDGE_POINTS, MASTERY_LABELS, KnowledgePointCode, MasteryLevel } from "@/types/game";
+import { isQuestRegionEnabled } from "@/lib/productConfig";
 
 const SESSION_LENGTHS = [5, 10, 15, 35] as const;
 const DIFFICULTIES = ["Apprentice", "Journeyman", "Archmage"] as const;
 
 const REGION_META: Record<string, { emoji: string; colour: string; description: string; pace: string }> = {
-  "Clocktower of Logic": {
-    emoji: "⚙️",
-    colour: "#2E5A8E",
-    description: "Master quantitative reasoning — the maths of logic, not curriculum arithmetic.",
-    pace: "~60 seconds per question",
-  },
-  "Forest of Patterns": {
-    emoji: "🌿",
-    colour: "#2E6B3A",
-    description: "Recognise visual patterns across sequences and grids — the language of shapes.",
-    pace: "~34 seconds per question (fast pace!)",
-  },
   "Lake of Reflection": {
-    emoji: "💧",
-    colour: "#2E5A6B",
-    description: "Read passages carefully and answer questions about meaning, inference, and structure.",
-    pace: "~60 seconds per question",
+    emoji: "📖",
+    colour: "#73CBE5",
+    description: "Read a passage and answer exam-style comprehension questions.",
+    pace: "Timed practice, about 60 seconds per question",
   },
 };
 
@@ -76,7 +65,7 @@ export default function QuestHubPage() {
     label: ALL_KNOWLEDGE_POINTS.find((point) => point.code === item.knowledgePointCode)?.name ?? item.knowledgePointCode,
   }));
 
-  function startQuest(focusKnowledgePointCodes?: string[], mode: "quest" | "guided_reading" = "quest") {
+  function startQuest(focusKnowledgePointCodes?: string[]) {
     // Store session params for the play page
     sessionStorage.setItem("questParams", JSON.stringify({
       profileId: profile.id,
@@ -84,102 +73,96 @@ export default function QuestHubPage() {
       sessionLength,
       difficulty,
       focusKnowledgePointCodes,
-      mode,
-      guidedReading: mode === "guided_reading",
+      mode: "quest",
     }));
     router.push(`/quest/${encodeURIComponent(region)}/play`);
   }
 
   if (loading) {
     return (
-      <div className="min-h-screen flex items-center justify-center" style={{ background: "#0F1C3F" }}>
+      <div className="tq-shell flex items-center justify-center">
         <div className="text-4xl animate-pulse">{meta.emoji}</div>
       </div>
     );
   }
 
+  if (!isQuestRegionEnabled(region)) {
+    return (
+      <div className="tq-shell">
+        <GameNav profile={profile} />
+        <main className="max-w-xl mx-auto px-6 py-20 text-center">
+          <div className="text-6xl mb-6">{meta.emoji}</div>
+          <h1 className="text-2xl font-bold mb-3" style={{ color: "#E7C777", fontFamily: "Georgia, serif" }}>
+            This quest is not enabled
+          </h1>
+          <p className="mb-8" style={{ color: "#EADFC8", opacity: 0.75, lineHeight: 1.7 }}>
+            The current learning design is focused on Reading Comprehension and Writing.
+          </p>
+          <Link
+            href="/home"
+            className="tq-button-primary px-5 py-3"
+          >
+            Return home
+          </Link>
+        </main>
+      </div>
+    );
+  }
+
   return (
-    <div className="min-h-screen" style={{ background: "#0F1C3F" }}>
+    <div className="tq-shell">
       <GameNav profile={profile} />
 
-      <main className="max-w-2xl mx-auto px-6 py-12">
+      <main className="tq-page max-w-4xl">
         {/* Back */}
         <Link
           href="/home"
-          className="inline-flex items-center gap-2 text-sm mb-8 transition-opacity hover:opacity-80"
+          className="mb-6 inline-flex items-center gap-2 text-sm transition-opacity hover:opacity-80"
           style={{ color: "#B68A3A" }}
         >
-          ← Archive Hall
+          ← Home
         </Link>
 
         {/* Region Header */}
-        <div className="text-center mb-10">
-          <div className="text-7xl mb-4">{meta.emoji}</div>
+        <div className="tq-panel mb-6 p-6 sm:p-8">
+          <div className="mb-4 flex items-start justify-between gap-6">
+            <div>
+              <p className="tq-label mb-2">Reading Comprehension</p>
           <h1
-            className="text-3xl font-bold mb-3"
-            style={{
-              color: "#E7C777",
-              fontFamily: "Georgia, serif",
-              textShadow: "0 0 20px rgba(231, 199, 119, 0.3)",
-            }}
+                className="tq-heading text-3xl sm:text-4xl"
           >
-            {region}
+                Exam practice setup
           </h1>
-          <p className="text-base mb-2" style={{ color: "#EADFC8", opacity: 0.8 }}>
+              <p className="mt-3 max-w-2xl text-base leading-7" style={{ color: "rgba(234,223,200,0.76)" }}>
             {meta.description}
           </p>
-          <p className="text-sm" style={{ color: "#B68A3A" }}>
-            ⏱ {meta.pace}
+            </div>
+            <span className="hidden text-5xl sm:block" aria-hidden="true">{meta.emoji}</span>
+          </div>
+          <p className="text-sm" style={{ color: "#E7C777" }}>
+            {meta.pace}
           </p>
         </div>
 
-        {region === "Lake of Reflection" && (
-          <div
-            className="p-6 rounded-2xl mb-8"
-            style={{ background: "#16213B", border: "1px solid #6BA3D655" }}
-          >
-            <h3 className="text-sm uppercase tracking-widest mb-2" style={{ color: "#6BA3D6" }}>
-              Guided Reading
-            </h3>
-            <p className="text-sm mb-4" style={{ color: "#EADFC8", opacity: 0.78, lineHeight: 1.7 }}>
-              Train the reading process slowly: read the question first, mark the related information in the passage, then answer from your evidence. Evidence earns more sparks than the final answer.
-            </p>
-            <button
-              onClick={() => startQuest(undefined, "guided_reading")}
-              className="w-full py-3 rounded-xl font-bold transition-all duration-200 hover:scale-[1.02]"
-              style={{
-                background: "linear-gradient(135deg, #6BA3D6, #A8D4F0)",
-                color: "#0F1C3F",
-                fontFamily: "Georgia, serif",
-              }}
-            >
-              Start Guided Reading
-            </button>
-          </div>
-        )}
-
         {/* Session Config */}
         <div
-          className="p-8 rounded-2xl mb-8"
-          style={{ background: "#1E2E5A", border: "1px solid #B68A3A44" }}
+          className="tq-panel-quiet mb-6 p-6"
         >
           {/* Number of Questions */}
-          <div className="mb-8">
-            <h3 className="text-sm uppercase tracking-widest mb-4" style={{ color: "#B68A3A" }}>
-              Number of challenges
+          <div className="mb-6">
+            <h3 className="tq-label mb-3">
+              Number of questions
             </h3>
-            <div className="flex gap-3">
+            <div className="grid grid-cols-4 gap-3">
               {SESSION_LENGTHS.map((len) => (
                 <button
                   key={len}
                   onClick={() => setSessionLength(len)}
-                  className="flex-1 py-3 rounded-xl font-bold transition-all duration-200"
+                  className="rounded-md py-3 font-bold transition-all duration-200"
                   style={{
-                    background: sessionLength === len
-                      ? "linear-gradient(135deg, #B68A3A, #E7C777)"
-                      : "#0F1C3F",
+                    background: sessionLength === len ? "#E7C777" : "rgba(5,16,38,0.45)",
                     color: sessionLength === len ? "#0F1C3F" : "#EADFC8",
-                    border: `1px solid ${sessionLength === len ? "#E7C777" : "#B68A3A44"}`,
+                    border: `1px solid ${sessionLength === len ? "#E7C777" : "rgba(234,223,200,0.14)"}`,
                     fontFamily: "Georgia, serif",
                   }}
                 >
@@ -191,21 +174,19 @@ export default function QuestHubPage() {
 
           {/* Difficulty */}
           <div>
-            <h3 className="text-sm uppercase tracking-widest mb-4" style={{ color: "#B68A3A" }}>
+            <h3 className="tq-label mb-3">
               Difficulty
             </h3>
-            <div className="flex gap-3">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
               {DIFFICULTIES.map((diff) => (
                 <button
                   key={diff}
                   onClick={() => setDifficulty(diff)}
-                  className="flex-1 py-3 px-2 rounded-xl font-bold text-sm transition-all duration-200"
+                  className="rounded-md px-2 py-3 text-sm font-bold transition-all duration-200"
                   style={{
-                    background: difficulty === diff
-                      ? "linear-gradient(135deg, #B68A3A, #E7C777)"
-                      : "#0F1C3F",
+                    background: difficulty === diff ? "#E7C777" : "rgba(5,16,38,0.45)",
                     color: difficulty === diff ? "#0F1C3F" : "#EADFC8",
-                    border: `1px solid ${difficulty === diff ? "#E7C777" : "#B68A3A44"}`,
+                    border: `1px solid ${difficulty === diff ? "#E7C777" : "rgba(234,223,200,0.14)"}`,
                     fontFamily: "Georgia, serif",
                   }}
                 >
@@ -213,7 +194,7 @@ export default function QuestHubPage() {
                 </button>
               ))}
             </div>
-            <p className="text-xs mt-2" style={{ color: "#EADFC8", opacity: 0.5 }}>
+            <p className="mt-3 text-sm" style={{ color: "rgba(234,223,200,0.62)" }}>
               {difficulty === "Apprentice" && "Accessible — great for building confidence"}
               {difficulty === "Journeyman" && "Standard — matches ASET difficulty"}
               {difficulty === "Archmage" && "Challenging — harder than the real exam"}
@@ -223,35 +204,30 @@ export default function QuestHubPage() {
 
         {weakKnowledgePoints.length > 0 && (
           <div
-            className="p-6 rounded-2xl mb-8"
-            style={{ background: "#16213B", border: "1px solid #2E5A8E55" }}
+            className="tq-panel-quiet mb-6 p-6"
           >
             <div className="flex items-center justify-between gap-4 mb-4">
               <div>
-                <h3 className="text-sm uppercase tracking-widest mb-1" style={{ color: "#6BA3D6" }}>
-                  Recommended next focus
+                <h3 className="tq-label mb-1">
+                  Recommended practice focus
                 </h3>
                 <p className="text-sm" style={{ color: "#EADFC8", opacity: 0.72 }}>
-                  The next targeted quest will lean into the topics that still need strengthening.
+                  Start with the reading skills that still need strengthening.
                 </p>
               </div>
               <button
                 onClick={() => startQuest(weakKnowledgePoints.map((item) => item.knowledgePointCode))}
-                className="px-5 py-3 rounded-xl font-bold text-sm transition-all duration-200 hover:scale-[1.02]"
-                style={{
-                  background: "linear-gradient(135deg, #6BA3D6, #A8D4F0)",
-                  color: "#0F1C3F",
-                }}
+                className="tq-button-secondary px-5 py-3 text-sm"
               >
-                Start Targeted Quest
+                Start focused set
               </button>
             </div>
             <div className="space-y-3">
               {weakKnowledgePoints.map((item) => (
                 <div
                   key={item.knowledgePointCode}
-                  className="flex items-center justify-between gap-3 rounded-xl px-4 py-3"
-                  style={{ background: "#1E2E5A", border: "1px solid #6BA3D633" }}
+                  className="flex items-center justify-between gap-3 rounded-md px-4 py-3"
+                  style={{ background: "rgba(5,16,38,0.35)", border: "1px solid rgba(115,203,229,0.2)" }}
                 >
                   <div>
                     <p className="text-sm font-bold" style={{ color: "#E7C777" }}>
@@ -263,7 +239,7 @@ export default function QuestHubPage() {
                         : "Not practised enough yet"}
                     </p>
                   </div>
-                  <span className="text-xs px-2 py-1 rounded-full" style={{ background: "#0F1C3F", color: "#6BA3D6" }}>
+                  <span className="rounded-md px-2 py-1 text-xs" style={{ background: "rgba(115,203,229,0.12)", color: "#73CBE5" }}>
                     {MASTERY_LABELS[(item.masteryLevel as MasteryLevel) ?? 1]}
                   </span>
                 </div>
@@ -274,11 +250,10 @@ export default function QuestHubPage() {
 
         {rankedMasteries.length > 0 && (
           <div
-            className="p-6 rounded-2xl mb-8"
-            style={{ background: "#1E2E5A", border: "1px solid #B68A3A33" }}
+            className="tq-panel-quiet mb-6 p-6"
           >
-            <h3 className="text-sm uppercase tracking-widest mb-4" style={{ color: "#B68A3A" }}>
-              Knowledge Mastery
+            <h3 className="tq-label mb-4">
+              Reading skill progress
             </h3>
             <div className="space-y-3">
               {rankedMasteries.map((item) => {
@@ -296,7 +271,7 @@ export default function QuestHubPage() {
                         {MASTERY_LABELS[(item.masteryLevel as MasteryLevel) ?? 1]}
                       </span>
                     </div>
-                    <div className="h-2 rounded-full overflow-hidden" style={{ background: "#0F1C3F" }}>
+                    <div className="h-2 overflow-hidden rounded-full" style={{ background: "rgba(5,16,38,0.55)" }}>
                       <div
                         className="h-full rounded-full transition-all duration-500"
                         style={{
@@ -319,19 +294,17 @@ export default function QuestHubPage() {
 
         {/* Info box */}
         <div
-          className="p-4 rounded-xl mb-8 text-sm"
-          style={{ background: "#0F1C3F", border: "1px solid #B68A3A22" }}
+          className="tq-panel-quiet mb-6 p-4 text-sm"
         >
           <p style={{ color: "#EADFC8", opacity: 0.7 }}>
-            🪶 Questions will be prepared before you start. You can navigate freely between
-            questions, skip and return, and use hint scrolls if needed.
+            Questions are prepared before the timer begins. You can move between questions and save items for review.
           </p>
         </div>
 
         {/* Quill Energy Warning */}
         {profile && profile.quillEnergy < sessionLength && (
           <div
-            className="p-4 rounded-xl mb-6 text-sm"
+            className="mb-6 rounded-md p-4 text-sm"
             style={{ background: "#3A2A1D", border: "1px solid #B68A3A" }}
           >
             <p style={{ color: "#E7C777" }}>
@@ -344,15 +317,13 @@ export default function QuestHubPage() {
         {/* Start Button */}
         <button
           onClick={() => startQuest()}
-          className="w-full py-4 rounded-2xl font-bold text-xl transition-all duration-200 hover:scale-[1.02] hover:shadow-lg"
+          className="tq-button-primary w-full py-4 text-xl"
           style={{
-            background: "linear-gradient(135deg, #B68A3A, #E7C777)",
-            color: "#0F1C3F",
             fontFamily: "Georgia, serif",
             boxShadow: "0 4px 20px rgba(231, 199, 119, 0.3)",
           }}
         >
-          Begin Quest — {sessionLength} challenges ✨
+          Begin reading practice — {sessionLength} questions
         </button>
       </main>
     </div>

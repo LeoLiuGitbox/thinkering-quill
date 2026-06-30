@@ -3,6 +3,7 @@
 import { useState } from "react";
 import MarkdownContext from "@/components/game/MarkdownContext";
 import ARGridView from "@/components/game/ARGridView";
+import StructuredVisual from "@/components/game/StructuredVisual";
 import { QuestAttemptReviewItem } from "@/types/game";
 import { getMicroSkillLabel } from "@/lib/knowledge/microSkills";
 
@@ -112,6 +113,12 @@ export default function QuestReviewCards({ items }: { items: ReviewCardItem[] })
                     </p>
                   )}
                   <MarkdownContext text={item.context} />
+                  {item.structuredVisual != null ? (
+                    <StructuredVisual
+                      data={item.structuredVisual}
+                      className="mt-4 rounded-lg border p-4"
+                    />
+                  ) : null}
                 </div>
               )}
 

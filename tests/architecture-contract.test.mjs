@@ -22,6 +22,8 @@ test("quest generation preflights answer logic before persistence", () => {
   assert.match(preflight, /exactly one correct option/);
   assert.match(preflight, /subject !== "AR"/);
   assert.match(preflight, /different option than correct/);
+  assert.match(preflight, /concrete evidence reference/);
+  assert.match(preflight, /Distractor check/);
   assert.match(preflight, /duplicate or visually equivalent options/);
   assert.match(preflight, /ambiguous set-intersection wording/);
   assert.match(preflight, /ratio\/recipe questions/);
@@ -47,19 +49,50 @@ test("quest review renders AR visual options instead of JSON", () => {
   assert.match(playPage, /state\.question\.options \|\| state\.question\.options_ar/);
 });
 
-test("guided reading keeps passage line numbers with their text", () => {
+test("reading comprehension quests use one passage with multiple questions", () => {
+  const route = read("app/api/quest/generate/route.ts");
+  const prompts = read("lib/prompts/mcq.ts");
+  const questPage = read("app/quest/[region]/page.tsx");
   const playPage = read("app/quest/[region]/play/page.tsx");
 
-  assert.match(playPage, /normalizeEvidenceLines/);
-  assert.match(playPage, /isLineNumberOnly/);
-  assert.match(playPage, /startsWithLineNumber/);
-  assert.match(playPage, /\(\\\[\\d\+\\\]\|\\d\+\\\.\?\)\\s\+\\S/);
-  assert.match(playPage, /parts\.join\(" "\)/);
-  assert.match(playPage, /isStandaloneQuote/);
-  assert.match(playPage, /normalized\[normalized\.length - 1\]/);
-  assert.match(playPage, /splitEvidenceLine/);
-  assert.match(playPage, /\\b\(\[ap\]\)\\\.m\\\./);
-  assert.match(playPage, /<dot>/);
+  assert.match(route, /passageCount:\s*1/);
+  assert.match(route, /questionsPerPassage:\s*sessionLength/);
+  assert.match(prompts, /one substantial passage with several questions/);
+  assert.match(prompts, /return exactly one passage with \$\{totalQuestionTarget\} questions/);
+  assert.doesNotMatch(questPage, /guided_reading/);
+  assert.doesNotMatch(questPage, /Start Guided Reading/);
+  assert.doesNotMatch(playPage, /guidedReadingMode/);
+  assert.doesNotMatch(playPage, /Evidence Sparks/);
+});
+
+test("current product surface only enables reading comprehension and writing", () => {
+  const config = read("lib/productConfig.ts");
+  const home = read("app/home/page.tsx");
+  const map = read("app/map/page.tsx");
+  const questGenerate = read("app/api/quest/generate/route.ts");
+  const examCreate = read("app/api/exam/create/route.ts");
+
+  assert.match(config, /"RC"/);
+  assert.match(config, /"CIIW"/);
+  assert.match(config, /ENABLED_TOURNAMENT_SECTIONS/);
+  assert.match(home, /isQuestRegionEnabled/);
+  assert.match(map, /isQuestRegionEnabled/);
+  assert.doesNotMatch(home, /Your Next Best Move/);
+  assert.doesNotMatch(home, /Ask the Oracle/);
+  assert.match(questGenerate, /isLearningSubjectEnabled/);
+  assert.match(questGenerate, /not enabled in the current design/);
+  assert.match(examCreate, /isTournamentSectionEnabled/);
+  assert.match(examCreate, /Disabled tournament section/);
+});
+
+test("home navigation and enabled quest cards hide oracle and align RC/CW stars", () => {
+  const home = read("app/home/page.tsx");
+  const nav = read("components/layout/GameNav.tsx");
+
+  assert.doesNotMatch(nav, /href: "\/oracle"/);
+  assert.match(home, /id: "Lake of Reflection"[\s\S]*?difficulty: "⭐⭐⭐⭐⭐"/);
+  assert.match(home, /id: "Workshop of Runes"[\s\S]*?difficulty: "⭐⭐⭐⭐⭐"/);
+  assert.doesNotMatch(home, /href="\/oracle"/);
 });
 
 test("exam answer saves do not reveal correctness during the exam", () => {
@@ -132,11 +165,13 @@ test("parent dashboard exposes quest difficulty and knowledge point statistics",
 
   assert.match(dashboard, /buildQuestStatistics/);
   assert.match(dashboard, /difficultyBreakdown/);
-  assert.match(dashboard, /regionDifficultyRows/);
+  assert.match(dashboard, /subjectRows/);
   assert.match(dashboard, /knowledgePointRows/);
   assert.match(reportPage, /CompactQuestStatisticsTable/);
-  assert.match(reportPage, /Quest Count/);
-  assert.match(reportPage, /Average Accuracy Rate/);
+  assert.match(reportPage, /Completed Quests/);
+  assert.match(reportPage, /Questions/);
+  assert.match(reportPage, /Accuracy/);
+  assert.doesNotMatch(reportPage, /Average Accuracy Rate/);
 });
 
 test("parent report exposes weekly quest learning history", () => {
@@ -172,6 +207,39 @@ test("quest generation uses ASET stimulus packs instead of standard drills", () 
   assert.doesNotMatch(prompts, /DIFFICULTY_MIX/);
   assert.doesNotMatch(prompts, /STANDARD = normal/);
   assert.doesNotMatch(prompts, /EXTENSION = harder/);
+});
+
+test("RC visual stimuli use structured renderable data instead of fake image placeholders", () => {
+  const prompts = read("lib/prompts/mcq.ts");
+  const route = read("app/api/quest/generate/route.ts");
+  const preflight = read("lib/questionPreflight.ts");
+  const playPage = read("app/quest/[region]/play/page.tsx");
+  const renderer = read("components/game/StructuredVisual.tsx");
+
+  assert.match(prompts, /structuredVisual/);
+  assert.match(prompts, /data_table \| bar_chart \| timeline \| opinion_grid/);
+  assert.match(prompts, /Do not use image URLs/);
+  assert.match(route, /"structuredVisual"/);
+  assert.match(preflight, /structuredVisual:\s*isRecord/);
+  assert.match(playPage, /StructuredVisual/);
+  assert.match(playPage, /current\.question\.structuredVisual/);
+  assert.match(renderer, /type StructuredVisualData/);
+  assert.match(renderer, /data_table/);
+  assert.match(renderer, /bar_chart/);
+  assert.match(renderer, /timeline/);
+  assert.match(renderer, /opinion_grid/);
+});
+
+test("quest review preserves structured RC visual stimuli for evidence review", () => {
+  const reviewBuilder = read("lib/questReview.ts");
+  const reviewTypes = read("types/game.ts");
+  const reviewCards = read("components/quest/QuestReviewCards.tsx");
+
+  assert.match(reviewBuilder, /visualDataJson/);
+  assert.match(reviewBuilder, /structuredVisual/);
+  assert.match(reviewTypes, /structuredVisual\?: unknown/);
+  assert.match(reviewCards, /StructuredVisual/);
+  assert.match(reviewCards, /item\.structuredVisual/);
 });
 
 test("tournament generation requires inline ASET stimulus material", () => {
@@ -229,4 +297,33 @@ test("quest QR generation uses solver-backed rule engine", () => {
   assert.match(structured, /validatedBySolver:\s*true/);
   assert.match(generator, /QR-04-ratio-mix/);
   assert.match(generator, /QR-12-two-set-only/);
+});
+
+test("quest QR generation has distinct factories for advanced QR topics", () => {
+  const generator = read("lib/qr/generateQRQuestions.ts");
+
+  assert.match(generator, /const chartFactory/);
+  assert.match(generator, /const moneyFactory/);
+  assert.match(generator, /const symmetryFactory/);
+  assert.match(generator, /const multiStepFactory/);
+  assert.match(generator, /const scienceFactory/);
+  assert.match(generator, /"QR-09": chartFactory/);
+  assert.match(generator, /"QR-11": moneyFactory/);
+  assert.match(generator, /"QR-14": symmetryFactory/);
+  assert.match(generator, /"QR-15": multiStepFactory/);
+  assert.match(generator, /"QR-16": scienceFactory/);
+});
+
+test("quest AR and QR generation raises effective practice difficulty", () => {
+  const qr = read("lib/qr/generateQRQuestions.ts");
+  const ar = read("lib/ar/generateARQuestions.ts");
+
+  assert.match(qr, /function effectiveQRDifficulty/);
+  assert.match(qr, /requested === "Apprentice"\) return "Journeyman"/);
+  assert.match(qr, /requested === "Journeyman"\) return "Archmage"/);
+  assert.match(qr, /questionIndex % 5 === 4 \? "Archmage" : "Journeyman"/);
+  assert.match(ar, /function effectiveARDifficulty/);
+  assert.match(ar, /requested === "Apprentice"\) return "Journeyman"/);
+  assert.match(ar, /requested === "Journeyman"\) return "Archmage"/);
+  assert.match(ar, /questionIndex % 5 === 4 \? "Archmage" : "Journeyman"/);
 });

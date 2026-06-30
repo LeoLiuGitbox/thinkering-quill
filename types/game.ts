@@ -220,6 +220,7 @@ export interface QuestAttemptReviewItem {
   questionText: string;
   context?: string;
   passageTitle?: string | null;
+  structuredVisual?: unknown;
   options: Array<string | Record<string, unknown>>;
   userAnswer?: "A" | "B" | "C" | "D" | string | null;
   correctAnswer: "A" | "B" | "C" | "D" | string;

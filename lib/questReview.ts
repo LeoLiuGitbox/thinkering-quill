@@ -62,11 +62,20 @@ export async function buildQuestReviewPayload(questSessionId: number): Promise<Q
       attempts: {
         orderBy: { attemptedAt: "asc" },
       },
+      questions: {
+        select: {
+          questionHash: true,
+          visualDataJson: true,
+        },
+      },
     },
   });
 
   if (!session) return null;
 
+  const visualByQuestionHash = new Map(
+    session.questions.map((question) => [question.questionHash, question.visualDataJson])
+  );
   const weakKnowledgePoints = await buildWeakPointSummary(session.profileId, session.region, session.id);
   const recommendedNextFocus = weakKnowledgePoints.filter((item) => item.recommended).slice(0, 3);
 
@@ -93,6 +102,9 @@ export async function buildQuestReviewPayload(questSessionId: number): Promise<Q
       questionText: attempt.questionText,
       context: attempt.contextText ?? undefined,
       passageTitle: attempt.passageTitle ?? undefined,
+      structuredVisual: visualByQuestionHash.get(attempt.questionHash)
+        ? JSON.parse(visualByQuestionHash.get(attempt.questionHash) || "{}").structuredVisual
+        : undefined,
       options: JSON.parse(attempt.optionsJson || "[]"),
       userAnswer: attempt.userAnswer,
       correctAnswer: attempt.correctAnswer,

@@ -17,16 +17,18 @@ The app is designed for a home/local computer workflow. It is not a public multi
 
 ## Product Modules
 
-The product has four learning areas:
+The current product design enables two learning areas:
 
 | Area | App module |
 |---|---|
-| Quantitative Reasoning | Quest practice, tournament sections, mastery tracking |
-| Abstract Reasoning | Quest practice, AR grid/static SVG rendering, tournament sections |
 | Reading Comprehension | Passage-based quest practice and tournament sections |
 | Writing | Coaching-oriented drills, guided writing, staged full tasks |
 
+Quantitative Reasoning and Abstract Reasoning are retained in the codebase for historical data, review compatibility, and possible future reactivation, but they are not active in the current product surface.
+
 Writing is not treated as an authoritative automatic marking system. It uses AI for scaffolding, examples, feedback wording, revision prompts, and progress signals.
+
+The stable RC / WR product requirements are maintained in `docs/product/rc_wr_user_requirements.md`, with rollout sequencing in `docs/product/rc_wr_execution_plan.md`. Those documents capture the current product direction: realistic study surfaces, real-world-informed RC materials, self-verifying RC answer explanations, exemplar-led WR Guided Writing, and exam-transfer-focused tournament practice.
 
 ## Data Model
 
@@ -87,7 +89,7 @@ AI-generated content should be treated as untrusted structured input:
 - Retry once when generated JSON is malformed or incomplete.
 - Do not save malformed generated content into the learning record.
 
-Quest and exam generation should share the same WA GATE taxonomy where practical so practice, tournament review, and mastery reports remain aligned.
+Quest and exam generation should share the same WA GATE taxonomy where practical so practice, tournament review, and mastery reports remain aligned. In the current design, new quest and tournament generation is restricted to Reading Comprehension and Writing.
 
 ## Development
 

@@ -41,10 +41,9 @@ interface IntegrityReport {
   details: string[];
 }
 
-interface QuestRegionDifficultyRow {
+interface QuestSubjectRow {
   region: string;
   regionLabel: string;
-  difficulty: string;
   questCount: number;
   questionCount: number;
   correctCount: number;
@@ -67,7 +66,8 @@ interface QuestWeeklyHistoryRow {
 interface QuestStatistics {
   totalCompletedQuests: number;
   totalStartedQuests: number;
-  regionDifficultyRows: QuestRegionDifficultyRow[];
+  subjectRows?: QuestSubjectRow[];
+  regionDifficultyRows?: QuestSubjectRow[];
   weeklyRows: QuestWeeklyHistoryRow[];
 }
 
@@ -170,7 +170,9 @@ function CompactQuestStatisticsTable({ statistics }: { statistics: QuestStatisti
     );
   }
 
-  if (statistics.regionDifficultyRows.length === 0) {
+  const subjectRows = statistics.subjectRows ?? statistics.regionDifficultyRows ?? [];
+
+  if (subjectRows.length === 0) {
     return (
       <div className="rounded-2xl p-4" style={{ background: "#f7f2e8", border: "1px solid #e5d7bf" }}>
         <p className="text-sm font-semibold mb-1" style={{ color: "#5b4631" }}>
@@ -188,7 +190,7 @@ function CompactQuestStatisticsTable({ statistics }: { statistics: QuestStatisti
       <table className="w-full text-sm">
         <thead style={{ background: "#f7f2e8" }}>
           <tr>
-            {["Region", "Difficulty", "Quest Count", "Average Accuracy Rate"].map((heading) => (
+            {["Quest Type", "Completed Quests", "Questions", "Accuracy"].map((heading) => (
               <th
                 key={heading}
                 className="px-4 py-3 text-left whitespace-nowrap"
@@ -200,19 +202,19 @@ function CompactQuestStatisticsTable({ statistics }: { statistics: QuestStatisti
           </tr>
         </thead>
         <tbody>
-          {statistics.regionDifficultyRows.map((row) => (
+          {subjectRows.map((row) => (
             <tr
-              key={`${row.region}-${row.difficulty}`}
+              key={row.region}
               style={{ borderTop: "1px solid #e5d7bf" }}
             >
               <td className="px-4 py-3 font-semibold" style={{ color: "#5b4631" }}>
                 {row.regionLabel}
               </td>
               <td className="px-4 py-3" style={{ color: "#4b5563" }}>
-                {row.difficulty}
+                {row.questCount}
               </td>
               <td className="px-4 py-3" style={{ color: "#4b5563" }}>
-                {row.questCount}
+                {row.correctCount}/{row.questionCount}
               </td>
               <td
                 className="px-4 py-3 font-bold"

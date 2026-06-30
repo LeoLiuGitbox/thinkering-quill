@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import GameNav from "@/components/layout/GameNav";
+import { isQuestRegionEnabled } from "@/lib/productConfig";
 
 interface Profile {
   id: number;
@@ -105,8 +106,8 @@ const REGIONS: Region[] = [
     key: "tower",
     emoji: "🏰",
     name: "Tower of Ascension",
-    subtitle: "Grand Tournament",
-    description: "The ultimate challenge — a full ASET mock examination across all four tests.",
+    subtitle: "Focused Tournament",
+    description: "A timed challenge for the currently enabled areas: Reading Comprehension and Writing.",
     colour: "#4A3A1A",
     accent: "#C4A44A",
     href: "/tournament",
@@ -158,6 +159,7 @@ export default function MapPage() {
 
   const visibleRegions = REGIONS.filter((r) => {
     if (r.shadowOnly) return profile.auraAlignment !== "bright";
+    if (r.href.startsWith("/quest/")) return isQuestRegionEnabled(r.name);
     return true;
   });
 

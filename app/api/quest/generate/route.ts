@@ -23,6 +23,7 @@ import { preflightQuestQuestions } from "@/lib/questionPreflight";
 import { writeQuestLog } from "@/lib/challengeLog";
 import { generateARQuestions } from "@/lib/ar/generateARQuestions";
 import { generateQRQuestions } from "@/lib/qr/generateQRQuestions";
+import { isLearningSubjectEnabled } from "@/lib/productConfig";
 
 function getString(question: Record<string, unknown>, key: string) {
   const value = question[key];
@@ -42,7 +43,7 @@ function getQuestionOptions(question: Record<string, unknown>) {
 
 function getVisualData(question: Record<string, unknown>) {
   const visual: Record<string, unknown> = {};
-  for (const key of ["gridData", "options_ar", "staticSvg", "optionSvgs", "type", "isStatic", "evidenceQuotes", "stimulusType", "stimulus", "metadata"]) {
+  for (const key of ["gridData", "options_ar", "staticSvg", "optionSvgs", "type", "isStatic", "evidenceQuotes", "stimulusType", "stimulus", "structuredVisual", "metadata"]) {
     if (question[key] !== undefined) visual[key] = question[key];
   }
   return Object.keys(visual).length > 0 ? JSON.stringify(visual) : null;
@@ -157,6 +158,13 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "Invalid region" }, { status: 400 });
     }
 
+    if (!isLearningSubjectEnabled(subject)) {
+      return NextResponse.json(
+        { error: `${subject} quests are not enabled in the current design.` },
+        { status: 403 }
+      );
+    }
+
     // Fetch mastery map for this profile
     const masteryRecords = await prisma.knowledgeMastery.findMany({
       where: { profileId },
@@ -211,8 +219,8 @@ export async function POST(request: NextRequest) {
       const knowledgePointMix = targetedMix.length > 0 ? targetedMix : RC_KNOWLEDGE_POINTS;
       systemPrompt = buildRCSystemPrompt();
       userPrompt = buildRCBatchPrompt({
-        passageCount: Math.max(1, Math.ceil(sessionLength / 4)),
-        questionsPerPassage: Math.min(4, sessionLength),
+        passageCount: 1,
+        questionsPerPassage: sessionLength,
         difficulty,
         knowledgePointMix,
         targetQuestionCount: sessionLength,

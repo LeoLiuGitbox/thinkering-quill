@@ -2,21 +2,19 @@
 
 Thinkering Quill is a focused **WA GATE / ASET prep app** for primary-aged learners.
 
-The current product direction is intentionally split in two:
+The current product direction is intentionally focused on two active areas:
 
-- **Objective sections** stay exam-focused and keep the existing drill / upgrade / feedback loop
+- **Reading Comprehension** stays exam-focused and keeps the existing drill / upgrade / feedback loop
 - **Writing** is being repositioned as a **writing coaching system**, not a one-shot "write a full piece and let AI score it" tool
 
 ## Product Shape
 
-The app currently targets four WA GATE / ASET-aligned areas:
+The app currently enables two WA GATE / ASET-aligned areas:
 
-- **Quantitative Reasoning**
-- **Abstract Reasoning**
 - **Reading Comprehension**
 - **Writing**
 
-The first three remain strongly targeted practice modes.
+Quantitative Reasoning and Abstract Reasoning are currently closed in the product surface. Their code and historical records remain for compatibility, but new QR/AR practice is not offered.
 
 Writing now follows a different training model:
 
@@ -39,7 +37,7 @@ Image prompts may still exist, but only as support for staged `full_task` sessio
 
 This repository is evolving away from a broad "magical learning world" pitch and toward a more honest definition:
 
-- a **highly targeted prep app** for the three objective sections
+- a **highly targeted prep app** for Reading Comprehension
 - a **coaching-oriented writing system** for Writing
 
 AI is expected to help with:

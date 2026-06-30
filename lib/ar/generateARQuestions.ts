@@ -33,6 +33,12 @@ type ARCell = {
 
 type ARFactory = (point: KnowledgePoint, variant: number, difficulty: SessionDifficulty, seed: string) => GeneratedQuestion;
 
+function effectiveARDifficulty(requested: SessionDifficulty, questionIndex: number): SessionDifficulty {
+  if (requested === "Apprentice") return "Journeyman";
+  if (requested === "Journeyman") return "Archmage";
+  return questionIndex % 5 === 4 ? "Archmage" : "Journeyman";
+}
+
 const ROTATIONS: ARRotation[] = [0, 45, 90, 135, 180, 225, 270, 315];
 const POSITIONS: ARPosition[] = ["N", "NE", "E", "SE", "S", "SW", "W", "NW"];
 const LABELS = ["A", "B", "C", "D"] as const;
@@ -533,15 +539,17 @@ export function generateARQuestions(params: {
   for (let index = 0; index < params.totalCount; index++) {
     const point = topics[index % topics.length];
     const factory = FACTORIES[point.code] ?? multiAttributeFactory;
-    let variant = index + (seed % 997);
-    let question = factory(point, variant, params.difficulty, seedText);
+    const effectiveDifficulty = effectiveARDifficulty(params.difficulty, index);
+    const stretchOffset = params.difficulty === "Archmage" && effectiveDifficulty === "Archmage" ? 5000 : 0;
+    let variant = index + (seed % 997) + stretchOffset;
+    let question = factory(point, variant, effectiveDifficulty, seedText);
     const repeatsLastRule = () =>
       needsRuleDiversity(point.code) &&
       lastRuleByCode.get(point.code) === question.metadata.ruleId;
 
     for (let attempt = 0; attempt < 12 && (!isValidARQuestion(question) || seen.has(question.metadata.signature) || repeatsLastRule()); attempt++) {
       variant += 23;
-      question = factory(point, variant, params.difficulty, seedText);
+      question = factory(point, variant, effectiveDifficulty, seedText);
     }
 
     if (!isValidARQuestion(question) || seen.has(question.metadata.signature) || repeatsLastRule()) {
