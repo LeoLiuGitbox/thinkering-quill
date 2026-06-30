@@ -1,0 +1,9 @@
+task mode: create
+primary deck-profile: product-platform
+secondary gates: consumer-facing kids learning narrative; local-first technical credibility
+required proof objects: product system map, learning journey visual, writing coaching workflow, architecture map, roadmap
+source requirements: README.md, docs/product/thinkering_quill_prd.md, docs/product/DESIGN.md, package.json, app route inventory
+asset requirements: no official logo available; use editable typography and product language as brand cues
+brand authenticity constraints: do not invent a logo, mascot, app icon, or official marks
+profile-specific QA gates: show the product system instead of feature cards; tie modules to outcomes; use concrete labels
+known missing inputs: no live product screenshots requested or supplied; deck uses editable product diagrams

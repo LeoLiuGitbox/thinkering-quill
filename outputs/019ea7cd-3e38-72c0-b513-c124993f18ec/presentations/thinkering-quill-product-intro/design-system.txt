@@ -1,0 +1,11 @@
+Slide size: 1280x720.
+Background: warm paper (#F6F1E7) with deep ink panels (#14213D) for emphasis.
+Typography: Aptos Display for titles; Aptos for body; Aptos Mono for technical labels.
+Palette: ink #14213D, paper #F6F1E7, brass #C68642, leaf #2F7D62, lake #2E6F95, plum #6D4C7D, line #D7C9B8.
+Chart grammar: editable bars, rails, and segmented timelines; direct labels only.
+Diagram grammar: rounded rectangles only when representing stages or modules; hairline connectors with explicit sequence or data ownership semantics.
+Source/footer grammar: small muted footer on each slide.
+Title/kicker grammar: small all-caps kicker with brass marker; claim title under it.
+Brand asset policy: no fabricated logo, mascot, or official icon. Product identity is text-led.
+Allowed layout families: cover metric rail, exam structure band, platform map, journey loop, workflow stages, architecture map, parent outcome rail, roadmap timeline.
+Banned motifs: generic feature-card grid, decorative fantasy mascot, pseudo-logo, large gradients, clip-art magic icons.

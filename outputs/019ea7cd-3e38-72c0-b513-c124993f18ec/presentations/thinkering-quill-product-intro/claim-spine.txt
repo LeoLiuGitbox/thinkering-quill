@@ -1,0 +1,18 @@
+Thesis:
+Thinkering Quill is a focused WA GATE / ASET preparation product that combines exam-aligned practice loops with a coaching-oriented writing system.
+
+Audience:
+Parents, tutors, and product stakeholders evaluating the project.
+
+Arc:
+Start from the parent/learner problem, show the product system, prove how learning loops work, then connect the build to parent visibility and the next roadmap.
+
+Slides:
+1. COVER: Thinkering Quill turns selective-test preparation into a guided mastery journey. Proof: product promise and module rail. Sources: README, PRD.
+2. MARKET NEED: The preparation gap is not just content; it is pacing, feedback, and confidence. Proof: ASET section structure. Sources: PRD, ASET handbook summary in PRD.
+3. PRODUCT SYSTEM: Four learning areas share one progression and evidence engine. Proof: platform map. Sources: README, DESIGN.
+4. LEARNER JOURNEY: Each session loops from quest to review to mastery, not one-off scoring. Proof: journey visual. Sources: DESIGN.
+5. WRITING COACH: Writing is trained in stages before full-task performance. Proof: three-stage workflow. Sources: README, PRD.
+6. ARCHITECTURE: Local-first architecture keeps the product simple while preserving server-owned scoring. Proof: technical stack and trust boundary map. Sources: DESIGN, package.json.
+7. PARENT VALUE: Parent visibility comes from reviewable evidence, not vanity engagement. Proof: outcome rail. Sources: DESIGN, app routes.
+8. ROADMAP: The next build focus is to harden the learning engine and polish the coaching loop. Proof: roadmap lanes. Sources: README, DESIGN.
