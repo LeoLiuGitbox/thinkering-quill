@@ -420,7 +420,7 @@ export default function WritingPage() {
     if (!profile) return;
 
     setLoading(true);
-    setModePreparationLabel(mode === "guided_writing" ? "Preparing Guided Writing…" : "Preparing Quick Skill Drill…");
+    setModePreparationLabel(mode === "guided_writing" ? "Preparing Guided Writing..." : "Preparing Skill Drill...");
     setError("");
 
     try {
@@ -462,7 +462,7 @@ export default function WritingPage() {
     if (!profile) return;
 
     setLoading(true);
-    setModePreparationLabel("Preparing Full Writing Task…");
+    setModePreparationLabel("Preparing Full Writing Task...");
     setError("");
 
     try {
@@ -728,31 +728,33 @@ export default function WritingPage() {
 
   if (phase === "mode_select") {
     return (
-      <div className="min-h-screen" style={{ background: "#0F1C3F" }}>
+      <div className="tq-shell">
         <GameNav profile={profile} />
-        <main className="max-w-4xl mx-auto px-6 py-12 relative">
-          <div className="text-center mb-10">
-            <div className="text-7xl mb-5">✍️</div>
+        <main className="mx-auto max-w-7xl px-5 py-6 lg:px-8 relative">
+          <div className="tq-paper tq-workspace-grid mb-6 rounded-lg px-6 py-8 sm:px-9">
+            <div className="mb-5 grid h-16 w-16 place-items-center rounded-full border text-2xl font-bold" style={{ color: "#8B2620", borderColor: "rgba(139,38,32,0.4)" }}>
+              W
+            </div>
             <h1
-              className="text-3xl font-bold mb-3"
-              style={{ color: "#E7C777", fontFamily: "Georgia, serif" }}
+              className="text-4xl font-bold mb-4 sm:text-6xl"
+              style={{ color: "#16213B", fontFamily: "Georgia, serif" }}
             >
-              Workshop of Runes
+              Writing Skill Forge
             </h1>
-            <p className="max-w-2xl mx-auto text-base" style={{ color: "#EADFC8", opacity: 0.82 }}>
-              Writing now works like a coaching space: short skill drills, guided drafting,
-              and staged full tasks when you are ready.
+            <p className="max-w-3xl text-lg leading-8" style={{ color: "#4A3925" }}>
+              Train one ASET-style writing skill at a time. Study a clear example, try the move,
+              revise immediately, and let your progress guide the next target.
             </p>
           </div>
 
           {renderError()}
 
-          <section className="mb-8">
+          <section className="tq-ink-card mb-6 rounded-lg p-6">
             <h2
               className="text-sm uppercase tracking-[0.3em] mb-5"
               style={{ color: "#B68A3A" }}
             >
-              Choose a Writing Skill
+              Choose a target skill
             </h2>
             {SKILL_GROUPS.map((group) => (
               <div key={group.group} className="mb-6">
@@ -770,9 +772,9 @@ export default function WritingPage() {
                         key={skill.code}
                         onClick={() => setSelectedSkill(skill.code)}
                         disabled={loading}
-                        className="rounded-2xl p-4 text-left transition-all hover:scale-[1.01]"
+                        className="rounded-md p-4 text-left transition-all hover:-translate-y-0.5"
                         style={{
-                          background: isActive ? "#24386A" : "#1A2545",
+                          background: isActive ? "rgba(216,169,72,0.16)" : "rgba(7,20,46,0.48)",
                           border: `1px solid ${isActive ? "#E7C777" : "#B68A3A33"}`,
                           opacity: loading ? 0.55 : 1,
                           cursor: loading ? "not-allowed" : "pointer",
@@ -784,7 +786,7 @@ export default function WritingPage() {
                           </p>
                           {skill.guidedOnly && (
                             <span
-                              className="flex-shrink-0 text-xs px-1.5 py-0.5 rounded-full"
+                              className="flex-shrink-0 text-xs px-1.5 py-0.5 rounded"
                               style={{ background: "#1E2E5A", color: "#7EB8E8", border: "1px solid #2E5A8E" }}
                             >
                               Guided
@@ -807,17 +809,15 @@ export default function WritingPage() {
               onClick={() => void startCoachingMode("micro_skill_drill")}
               disabled={loading || !!SKILL_OPTIONS.find((s) => s.code === selectedSkill)?.guidedOnly}
               title={SKILL_OPTIONS.find((s) => s.code === selectedSkill)?.guidedOnly ? "This skill is only available in Guided Writing" : undefined}
-              className="rounded-3xl p-6 text-left transition-all hover:scale-[1.015] disabled:opacity-50 disabled:cursor-not-allowed"
-              style={{ background: "#1A2545", border: "1px solid #B68A3A33" }}
+              className="tq-paper rounded-lg p-6 text-left transition-all hover:-translate-y-0.5 disabled:opacity-50 disabled:cursor-not-allowed"
             >
-              <div className="text-3xl mb-4">✨</div>
-              <h3 className="text-xl font-bold mb-2" style={{ color: "#E7C777" }}>
-                Quick Skill Drill
+              <h3 className="text-2xl font-bold mb-3" style={{ color: "#8B2620", fontFamily: "Georgia, serif" }}>
+                Skill Drill
               </h3>
-              <p className="text-sm mb-4" style={{ color: "#EADFC8", opacity: 0.8 }}>
+              <p className="text-sm mb-4 leading-6" style={{ color: "#4A3925" }}>
                 Train one writing move in a short burst, then revise it straight away.
               </p>
-              <p className="text-xs uppercase tracking-[0.25em]" style={{ color: "#B68A3A" }}>
+              <p className="text-xs uppercase tracking-[0.25em]" style={{ color: "#7C5A23" }}>
                 5-8 minutes
               </p>
             </button>
@@ -825,17 +825,15 @@ export default function WritingPage() {
             <button
               onClick={() => void startCoachingMode("guided_writing")}
               disabled={loading}
-              className="rounded-3xl p-6 text-left transition-all hover:scale-[1.015] disabled:opacity-50"
-              style={{ background: "#1A2545", border: "1px solid #B68A3A33" }}
+              className="tq-paper rounded-lg p-6 text-left transition-all hover:-translate-y-0.5 disabled:opacity-50"
             >
-              <div className="text-3xl mb-4">🪶</div>
-              <h3 className="text-xl font-bold mb-2" style={{ color: "#E7C777" }}>
+              <h3 className="text-2xl font-bold mb-3" style={{ color: "#8B2620", fontFamily: "Georgia, serif" }}>
                 Guided Writing
               </h3>
-              <p className="text-sm mb-4" style={{ color: "#EADFC8", opacity: 0.8 }}>
+              <p className="text-sm mb-4 leading-6" style={{ color: "#4A3925" }}>
                 Write a stronger paragraph, opening, or focused section with coaching support.
               </p>
-              <p className="text-xs uppercase tracking-[0.25em]" style={{ color: "#B68A3A" }}>
+              <p className="text-xs uppercase tracking-[0.25em]" style={{ color: "#7C5A23" }}>
                 10-15 minutes
               </p>
             </button>
@@ -843,17 +841,15 @@ export default function WritingPage() {
             <button
               onClick={() => void startFullTask()}
               disabled={loading}
-              className="rounded-3xl p-6 text-left transition-all hover:scale-[1.015] disabled:opacity-50"
-              style={{ background: "#1A2545", border: "1px solid #B68A3A33" }}
+              className="tq-paper rounded-lg p-6 text-left transition-all hover:-translate-y-0.5 disabled:opacity-50"
             >
-              <div className="text-3xl mb-4">🌌</div>
-              <h3 className="text-xl font-bold mb-2" style={{ color: "#E7C777" }}>
+              <h3 className="text-2xl font-bold mb-3" style={{ color: "#8B2620", fontFamily: "Georgia, serif" }}>
                 Full Writing Task
               </h3>
-              <p className="text-sm mb-4" style={{ color: "#EADFC8", opacity: 0.8 }}>
+              <p className="text-sm mb-4 leading-6" style={{ color: "#4A3925" }}>
                 Use a staged full composition to test how your practice transfers to a larger task.
               </p>
-              <p className="text-xs uppercase tracking-[0.25em]" style={{ color: "#B68A3A" }}>
+              <p className="text-xs uppercase tracking-[0.25em]" style={{ color: "#7C5A23" }}>
                 25 minutes
               </p>
             </button>
@@ -869,23 +865,16 @@ export default function WritingPage() {
               }}
             >
               <div
-                className="px-8 py-7 rounded-3xl text-center max-w-md"
+                className="px-8 py-7 rounded-lg text-center max-w-md"
                 style={{ background: "#1E2E5A", border: "1px solid #B68A3A44" }}
               >
-                <div
-                  className="text-5xl mb-4"
-                  style={{ display: "inline-block", animation: "writing-mode-spin 1.4s linear infinite" }}
-                >
-                  📜
-                </div>
                 <p className="text-2xl font-bold mb-2" style={{ color: "#E7C777" }}>
-                  {modePreparationLabel || "Preparing Writing Session…"}
+                  {modePreparationLabel || "Preparing Writing Session..."}
                 </p>
                 <p style={{ color: "#EADFC8", opacity: 0.82, lineHeight: 1.7 }}>
-                  The page is locked while the workshop prepares your challenge.
+                  The page is locked while the workspace prepares your writing session.
                 </p>
               </div>
-              <style>{`@keyframes writing-mode-spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }`}</style>
             </div>
           )}
         </main>

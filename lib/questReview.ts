@@ -10,6 +10,22 @@ function getKnowledgePointLabel(code: string): string {
   return ALL_KNOWLEDGE_POINTS.find((kp) => kp.code === code)?.name ?? code;
 }
 
+function parseVisualData(raw?: string | null): Record<string, unknown> {
+  if (!raw) return {};
+  try {
+    const parsed = JSON.parse(raw);
+    return typeof parsed === "object" && parsed !== null && !Array.isArray(parsed)
+      ? parsed
+      : {};
+  } catch {
+    return {};
+  }
+}
+
+function getOptionalString(value: unknown): string | undefined {
+  return typeof value === "string" && value.trim() ? value : undefined;
+}
+
 export async function buildWeakPointSummary(
   profileId: number,
   region: string,
@@ -94,27 +110,30 @@ export async function buildQuestReviewPayload(questSessionId: number): Promise<Q
       startedAt: session.startedAt.toISOString(),
       completedAt: session.completedAt?.toISOString() ?? null,
     },
-    attempts: session.attempts.map((attempt) => ({
-      id: attempt.id,
-      questSessionId: attempt.questSessionId,
-      knowledgePointCode: attempt.knowledgePointCode,
-      microSkillCode: attempt.microSkillCode,
-      questionText: attempt.questionText,
-      context: attempt.contextText ?? undefined,
-      passageTitle: attempt.passageTitle ?? undefined,
-      structuredVisual: visualByQuestionHash.get(attempt.questionHash)
-        ? JSON.parse(visualByQuestionHash.get(attempt.questionHash) || "{}").structuredVisual
-        : undefined,
-      options: JSON.parse(attempt.optionsJson || "[]"),
-      userAnswer: attempt.userAnswer,
-      correctAnswer: attempt.correctAnswer,
-      isCorrect: attempt.isCorrect,
-      explanation: attempt.explanationText ?? "",
-      hintsUsed: attempt.hintsUsed,
-      timeSpentMs: attempt.timeSpentMs,
-      minimumReadTimeMs: attempt.minimumReadTimeMs,
-      attemptedAt: attempt.attemptedAt.toISOString(),
-    })),
+    attempts: session.attempts.map((attempt) => {
+      const visualData = parseVisualData(visualByQuestionHash.get(attempt.questionHash));
+      return {
+        id: attempt.id,
+        questSessionId: attempt.questSessionId,
+        knowledgePointCode: attempt.knowledgePointCode,
+        microSkillCode: attempt.microSkillCode,
+        questionText: attempt.questionText,
+        context: attempt.contextText ?? undefined,
+        passageTitle: attempt.passageTitle ?? undefined,
+        sourceNote: getOptionalString(visualData.sourceNote),
+        adaptationNote: getOptionalString(visualData.adaptationNote),
+        structuredVisual: visualData.structuredVisual,
+        options: JSON.parse(attempt.optionsJson || "[]"),
+        userAnswer: attempt.userAnswer,
+        correctAnswer: attempt.correctAnswer,
+        isCorrect: attempt.isCorrect,
+        explanation: attempt.explanationText ?? "",
+        hintsUsed: attempt.hintsUsed,
+        timeSpentMs: attempt.timeSpentMs,
+        minimumReadTimeMs: attempt.minimumReadTimeMs,
+        attemptedAt: attempt.attemptedAt.toISOString(),
+      };
+    }),
     weakKnowledgePoints: weakKnowledgePoints.slice(0, 5),
     recommendedNextFocus,
   };

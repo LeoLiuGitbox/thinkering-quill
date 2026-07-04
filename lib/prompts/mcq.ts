@@ -429,6 +429,10 @@ PASSAGE RULES:
 - Can include embedded data for RC-06 (tables, text-described diagrams, maps, lists of facts)
 - Age-appropriate vocabulary with 2–3 challenging words that can be inferred from context
 - Use line numbers or labelled figures/responses where useful, like the ASET sample booklet
+- Every stimulus set must include a concise sourceNote. If adapted from a known public-domain or public
+  real-world source pattern, name the source category or work. If the passage is original, say it is an
+  original ASET-style stimulus informed by real-world article/exam trends. Do not invent a publisher, author,
+  URL, date, or article title unless it is genuinely known.
 
 5-STEP ACTIVE READING APPROACH (inform how questions are sequenced and calibrated):
   (1) Questions are read first — ensure each question can be targeted before reading the whole passage
@@ -526,8 +530,13 @@ export function buildRCBatchPrompt(params: {
   const { passageCount, questionsPerPassage, difficulty, knowledgePointMix, targetQuestionCount } = params;
   const kpList = knowledgePointMix.map((kp) => `${kp.code}: ${kp.name}`).join(", ");
   const totalQuestionTarget = targetQuestionCount ?? passageCount * questionsPerPassage;
+  const targetCodes = new Set(knowledgePointMix.map((kp) => kp.code));
 
-  const genreInstruction = passageCount >= 3
+  const genreInstruction = targetCodes.has("RC-06")
+    ? `GENRE: Use a non-fiction/informational article or chart/table page based on a real-world topic. Include a markdown table or structuredVisual data display. Do not use a cartoon stimulus for this set.`
+    : targetCodes.has("RC-09")
+    ? `GENRE: Use visual-literacy prose or a cartoon described fully in words. Do not include RC-06 table/chart questions in this set.`
+    : passageCount >= 3
     ? `GENRE DISTRIBUTION (required for ${passageCount} passages):
   - At least 1 passage must be non-fiction or informational
   - At least 1 passage must be fiction, poetry, or drama
@@ -547,8 +556,14 @@ ${genreInstruction}
 Distribute questions across the target knowledge points listed above. For a single-passage quest, all ${totalQuestionTarget} questions must use the same stimulusText. EVERY passage must include exactly 1 RC-03 (inference) question.
 Ensure RC-03 questions require genuine deduction — the answer must not appear verbatim in the passage.
 If the batch knowledge point mix includes RC-07, the passage must be narrative fiction or poetry.
-If the batch knowledge point mix includes RC-09, the passage must be of type "cartoon" (describe visually in prose).
+If the batch knowledge point mix includes RC-09, the passage may be of type "cartoon" or visual-literacy prose, described fully in words.
 RC-08 (sequence/chronology) may appear in any text type that has a clear event order.
+
+RC STIMULUS COMPATIBILITY:
+- If RC-06 appears in the target list, the stimulus must include a real table, chart, diagram, timeline, map, or structuredVisual data display.
+- Do not label a cartoon-message, signpost, caption, or scene-structure question as RC-06. Those belong to RC-09 or RC-05.
+- If the stimulus is a static cartoon, do not include RC-08 unless the stimulus explicitly contains a sequence, timeline, numbered panels, or before/after states.
+- For one-passage practice, use one coherent stimulus type. Do not force every possible RC skill into a material type where it does not naturally fit.
 
 ASET RC STIMULUS SET TYPES:
 - Novel extract with line numbers and tone/inference questions.
@@ -561,6 +576,8 @@ OUTPUT FORMAT — a JSON array of stimulus set objects:
   {
     "stimulusTitle": "The Migration",
     "stimulusType": "non-fiction | novel extract | response list | chart/table | map/timeline | quotations | cartoon",
+    "sourceNote": "Original ASET-style informational stimulus informed by public science reporting on animal migration.",
+    "adaptationNote": "Adapted for Year 5 ASET-style reading practice; not a verbatim article extract.",
     "stimulusText": "Full stimulus material here. Use line numbers, response labels, markdown tables, compact diagrams, or Scene description: text for cartoons. Do not use Figure 1 unless an actual image will be rendered.",
     "questions": [
       {
@@ -580,6 +597,7 @@ Hard constraints:
 - The nested questions across all stimulus sets must total exactly ${totalQuestionTarget}.
 - For quest practice, use exactly ${passageCount} stimulus set(s). If ${passageCount} is 1, return exactly one passage with ${totalQuestionTarget} questions.
 - Every question must rely on the shared stimulusText.
+- Every stimulus set must include sourceNote. Prefer honest source categories over fake citations; never fabricate a specific URL, publisher, date, or article title.
 - Keep evidenceQuotes exact and short as review support; the student should answer in normal passage-and-questions mode.
 - Do not output fake image placeholders such as "Figure 1: a cartoon..." because the app will not render an image.
   For cartoon/visual literacy, write "Scene description:" followed by a complete prose description.

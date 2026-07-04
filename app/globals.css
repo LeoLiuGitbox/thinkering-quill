@@ -45,6 +45,10 @@
   --tq-cyan-deep: #2E7890;
   --tq-coral: #E08A72;
   --tq-parchment: #EADFC8;
+  --tq-paper: #F1E7D2;
+  --tq-paper-soft: #E8D8B8;
+  --tq-paper-faint: #F7EEDB;
+  --tq-paper-ink: #16213B;
   --tq-parchment-light: #EFE6D5;
   --tq-parchment-warm: #DCCDB1;
   --tq-danger: #C84B31;
@@ -62,7 +66,8 @@ body {
 .tq-shell {
   min-height: 100vh;
   background:
-    radial-gradient(circle at 16% 0%, rgba(115, 203, 229, 0.13), transparent 30%),
+    linear-gradient(115deg, rgba(231, 199, 119, 0.08), transparent 32%),
+    radial-gradient(circle at 18% 0%, rgba(115, 203, 229, 0.11), transparent 30%),
     linear-gradient(180deg, var(--tq-ink-950) 0%, var(--tq-ink-850) 55%, var(--tq-ink-900) 100%);
   color: var(--tq-parchment);
 }
@@ -87,11 +92,50 @@ body {
 }
 
 .tq-parchment {
-  background: linear-gradient(180deg, rgba(239, 230, 213, 0.98), rgba(220, 205, 177, 0.98));
-  border: 1px solid rgba(231, 199, 119, 0.42);
+  background:
+    radial-gradient(circle at 18% 8%, rgba(255, 249, 232, 0.75), transparent 30%),
+    linear-gradient(180deg, rgba(247, 238, 219, 0.99), rgba(232, 216, 184, 0.98));
+  border: 1px solid rgba(177, 127, 48, 0.32);
   border-radius: var(--tq-radius);
-  color: #15203D;
+  color: var(--tq-paper-ink);
   box-shadow: var(--tq-shadow);
+}
+
+.tq-paper {
+  background:
+    radial-gradient(circle at 18% 10%, rgba(255, 250, 235, 0.85), transparent 34%),
+    linear-gradient(180deg, var(--tq-paper-faint) 0%, var(--tq-paper) 48%, var(--tq-paper-soft) 100%);
+  color: var(--tq-paper-ink);
+  border: 1px solid rgba(177, 127, 48, 0.28);
+  box-shadow: 0 22px 60px rgba(0, 0, 0, 0.22);
+}
+
+.tq-paper-subtle {
+  background: rgba(247, 238, 219, 0.78);
+  color: var(--tq-paper-ink);
+  border: 1px solid rgba(177, 127, 48, 0.2);
+}
+
+.tq-workspace-grid {
+  background-color: var(--tq-paper);
+  background-image:
+    linear-gradient(rgba(177, 127, 48, 0.06) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(177, 127, 48, 0.05) 1px, transparent 1px);
+  background-size: 28px 28px;
+}
+
+.tq-ink-card {
+  background: linear-gradient(145deg, rgba(8, 18, 41, 0.96), rgba(20, 43, 84, 0.92));
+  border: 1px solid rgba(231, 199, 119, 0.2);
+  box-shadow: 0 18px 48px rgba(0, 0, 0, 0.24);
+}
+
+.tq-control {
+  border-radius: 8px;
+  border: 1px solid rgba(177, 127, 48, 0.34);
+  background: rgba(247, 238, 219, 0.72);
+  color: var(--tq-paper-ink);
+  font-weight: 700;
 }
 
 .tq-heading {

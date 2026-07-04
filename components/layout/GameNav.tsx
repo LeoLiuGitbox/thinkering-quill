@@ -14,8 +14,8 @@ interface NavProfile {
 }
 
 const CHALLENGE_TITLE: Record<string, string> = {
-  quest: "Quest",
-  tournament: "Tournament",
+  quest: "Reading Simulation",
+  tournament: "Timed Simulation",
   "writing task": "Writing Task",
 };
 
@@ -34,11 +34,11 @@ const AURA_ICON: Record<string, string> = {
 };
 
 const NAV_ITEMS = [
-  { href: "/home", label: "Home", icon: "🏛️" },
-  { href: "/quest/Lake%20of%20Reflection", label: "Reading", icon: "📖" },
-  { href: "/writing", label: "Writing", icon: "✍️" },
-  { href: "/tournament", label: "Tournament", icon: "🏆" },
-  { href: "/tome", label: "Report", icon: "📊" },
+  { href: "/home", label: "Mage Workspace", icon: "TQ" },
+  { href: "/quest/Lake%20of%20Reflection", label: "Reading Simulation", icon: "R" },
+  { href: "/writing", label: "Writing Skill Forge", icon: "W" },
+  { href: "/tome", label: "Progress", icon: "P" },
+  { href: "/parent", label: "Parent Review", icon: "PR" },
 ];
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -87,7 +87,7 @@ export default function GameNav({ profile: profileRaw, isProtected, protectedLab
       <nav
         className="sticky top-0 z-50 flex items-center justify-between px-6 py-3 border-b"
         style={{
-          background: "rgba(7, 20, 46, 0.94)",
+          background: "rgba(7, 20, 46, 0.96)",
           borderColor: "rgba(231, 199, 119, 0.22)",
           backdropFilter: "blur(10px)",
           boxShadow: "0 12px 36px rgba(0,0,0,0.22)",
@@ -96,10 +96,12 @@ export default function GameNav({ profile: profileRaw, isProtected, protectedLab
       {/* Logo */}
       <button
         onClick={() => requestNavigation("/home")}
-        className="flex items-center gap-2 text-lg font-bold transition-opacity hover:opacity-80"
+        className="flex items-center gap-3 text-lg font-bold transition-opacity hover:opacity-80"
         style={{ color: "#E7C777", fontFamily: "Georgia, serif" }}
       >
-        <span className="text-2xl">🪶</span>
+        <span className="grid h-9 w-9 place-items-center rounded-full border text-sm" style={{ borderColor: "rgba(231,199,119,0.45)" }}>
+          TQ
+        </span>
         <span className="hidden sm:inline">Thinkering Quill</span>
       </button>
 
@@ -117,7 +119,9 @@ export default function GameNav({ profile: profileRaw, isProtected, protectedLab
               opacity: pathname === item.href ? 1 : 0.7,
             }}
           >
-            <span>{item.icon}</span>
+            <span className="text-[0.68rem] font-bold tracking-[0.08em]" style={{ color: pathname === item.href ? "#E7C777" : "#D8A948" }}>
+              {item.icon}
+            </span>
             <span>{item.label}</span>
           </button>
         ))}
@@ -129,13 +133,13 @@ export default function GameNav({ profile: profileRaw, isProtected, protectedLab
           <>
             {/* Quill Energy */}
             <div className="hidden sm:flex items-center gap-1 text-sm" style={{ color: "#EADFC8" }}>
-              <span>🪶</span>
+              <span>Energy</span>
               <span style={{ color: "#E7C777" }}>{profile.quillEnergy}</span>
             </div>
 
             {/* XP Sparks */}
             <div className="hidden sm:flex items-center gap-1 text-sm" style={{ color: "#EADFC8" }}>
-              <span>✦</span>
+              <span>Sparks</span>
               <span style={{ color: "#E7C777" }}>{(profile.totalXP ?? 0).toLocaleString()}</span>
             </div>
 
@@ -155,7 +159,7 @@ export default function GameNav({ profile: profileRaw, isProtected, protectedLab
                   boxShadow: `0 0 8px ${AURA_GLOW[profile.auraAlignment ?? "bright"] || AURA_GLOW.bright}`,
                 }}
               >
-                🧙
+                M
               </div>
               <div>
                 <p className="text-xs font-bold" style={{ color: "#E7C777" }}>
@@ -179,35 +183,35 @@ export default function GameNav({ profile: profileRaw, isProtected, protectedLab
                   className="flex items-center gap-2 px-3 py-2 rounded-lg text-sm hover:bg-white/5 transition"
                   style={{ color: "#EADFC8" }}
                 >
-                  🏰 Mage Hall
+                  Mage Hall
                 </button>
                 <button
                   onClick={() => requestNavigation("/tome")}
                   className="flex items-center gap-2 px-3 py-2 rounded-lg text-sm hover:bg-white/5 transition w-full text-left"
                   style={{ color: "#EADFC8" }}
                 >
-                  📖 Wizard&apos;s Tome
+                  Progress Tome
                 </button>
                 <button
                   onClick={() => requestNavigation("/vault")}
                   className="flex items-center gap-2 px-3 py-2 rounded-lg text-sm hover:bg-white/5 transition w-full text-left"
                   style={{ color: "#EADFC8" }}
                 >
-                  💎 Artifact Vault
+                  Artifact Vault
                 </button>
                 <button
                   onClick={() => requestNavigation("/parent")}
                   className="flex items-center gap-2 px-3 py-2 rounded-lg text-sm hover:bg-white/5 transition w-full text-left"
                   style={{ color: "#EADFC8" }}
                 >
-                  👁️ Parent Dashboard
+                  Parent Review
                 </button>
                 <button
                   onClick={() => requestNavigation("/settings")}
                   className="flex items-center gap-2 px-3 py-2 rounded-lg text-sm hover:bg-white/5 transition w-full text-left"
                   style={{ color: "#EADFC8" }}
                 >
-                  ⚙️ AI Settings
+                  Settings
                 </button>
                 <hr style={{ borderColor: "#B68A3A22", margin: "4px 0" }} />
                 <button
@@ -220,7 +224,7 @@ export default function GameNav({ profile: profileRaw, isProtected, protectedLab
                   className="w-full flex items-center gap-2 px-3 py-2 rounded-lg text-sm hover:bg-white/5 transition text-left"
                   style={{ color: "#B68A3A" }}
                 >
-                  🚪 Switch mage
+                  Switch mage
                 </button>
               </div>
             )}
@@ -250,7 +254,8 @@ export default function GameNav({ profile: profileRaw, isProtected, protectedLab
               className="flex items-center gap-2 px-3 py-3 rounded-lg text-sm transition-all"
               style={{ color: "#EADFC8", width: "100%", textAlign: "left" }}
             >
-              {item.icon} {item.label}
+              <span className="w-7 text-xs font-bold" style={{ color: "#D8A948" }}>{item.icon}</span>
+              {item.label}
             </button>
           ))}
         </div>

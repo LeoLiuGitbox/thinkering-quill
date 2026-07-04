@@ -242,6 +242,58 @@ test("quest review preserves structured RC visual stimuli for evidence review", 
   assert.match(reviewCards, /item\.structuredVisual/);
 });
 
+test("RC reading stimuli preserve source notes through practice and review", () => {
+  const prompts = read("lib/prompts/mcq.ts");
+  const route = read("app/api/quest/generate/route.ts");
+  const preflight = read("lib/questionPreflight.ts");
+  const playPage = read("app/quest/[region]/play/page.tsx");
+  const reviewBuilder = read("lib/questReview.ts");
+  const reviewTypes = read("types/game.ts");
+  const reviewCards = read("components/quest/QuestReviewCards.tsx");
+
+  assert.match(prompts, /sourceNote/);
+  assert.match(prompts, /Do not invent a publisher/);
+  assert.match(route, /"sourceNote"/);
+  assert.match(route, /\bsourceNote\b/);
+  assert.match(preflight, /sourceNote/);
+  assert.match(playPage, /current\.question\.sourceNote/);
+  assert.match(reviewBuilder, /sourceNote: getOptionalString/);
+  assert.match(reviewTypes, /sourceNote\?: string \| null/);
+  assert.match(reviewCards, /item\.sourceNote/);
+});
+
+test("RC generation avoids incompatible single-passage skill mixes", () => {
+  const prompts = read("lib/prompts/mcq.ts");
+  const route = read("app/api/quest/generate/route.ts");
+
+  assert.match(route, /normalizeRcKnowledgePointMix/);
+  assert.match(route, /selectedCodes\.has\("RC-06"\)/);
+  assert.match(route, /selectedCodes\.has\("RC-09"\)/);
+  assert.match(prompts, /RC STIMULUS COMPATIBILITY/);
+  assert.match(prompts, /Do not label a cartoon-message, signpost, caption, or scene-structure question as RC-06/);
+  assert.match(prompts, /Do not use a cartoon stimulus for this set/);
+});
+
+test("text generation uses Anthropic instead of Google or OpenAI", () => {
+  const gemini = read("lib/gemini.ts");
+  const questRoute = read("app/api/quest/generate/route.ts");
+  const settingsRoute = read("app/api/settings/route.ts");
+  const writingScene = read("app/api/writing/scene/route.ts");
+
+  assert.match(gemini, /@anthropic-ai\/sdk/);
+  assert.match(gemini, /ANTHROPIC_API_KEY/);
+  assert.match(gemini, /ANTHROPIC_TEXT_MODEL/);
+  assert.match(gemini, /client\.messages\.create/);
+  assert.doesNotMatch(gemini, /@google\/generative-ai/);
+  assert.doesNotMatch(gemini, /OpenAI/);
+  assert.match(questRoute, /chatFlash as chat/);
+  assert.match(settingsRoute, /anthropic/);
+  assert.match(settingsRoute, /chatAnthropic/);
+  assert.match(writingScene, /@\/lib\/gemini/);
+  assert.doesNotMatch(writingScene, /generateSceneImage/);
+  assert.doesNotMatch(writingScene, /chatOpenAI/);
+});
+
 test("tournament generation requires inline ASET stimulus material", () => {
   const route = read("app/api/exam/create/route.ts");
   const page = read("app/tournament/[sessionId]/page.tsx");

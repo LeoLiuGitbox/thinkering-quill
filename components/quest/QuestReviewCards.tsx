@@ -112,6 +112,11 @@ export default function QuestReviewCards({ items }: { items: ReviewCardItem[] })
                       {item.passageTitle}
                     </p>
                   )}
+                  {item.sourceNote && (
+                    <p className="mb-3 text-xs leading-5" style={{ color: "#EADFC8", opacity: 0.66 }}>
+                      Source: {item.sourceNote}
+                    </p>
+                  )}
                   <MarkdownContext text={item.context} />
                   {item.structuredVisual != null ? (
                     <StructuredVisual

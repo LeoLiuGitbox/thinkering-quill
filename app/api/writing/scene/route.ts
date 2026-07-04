@@ -1,12 +1,13 @@
 import { NextRequest, NextResponse } from "next/server";
-import { chatOpenAI, generateSceneImage } from "@/lib/openai";
+import { chat } from "@/lib/gemini";
 import { prisma } from "@/lib/prisma";
 import {
   buildWritingScenePrompt,
   buildWritingSceneUserPrompt,
 } from "@/lib/prompts/writing";
 import { writeWritingLog } from "@/lib/challengeLog";
-import { randomUUID } from "crypto";
+
+const STATIC_WRITING_IMAGE_PATH = "/writing-images/anthropic-writing-scene.svg";
 
 export async function POST(request: NextRequest) {
   try {
@@ -28,21 +29,17 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const description = await chatOpenAI(
+    const description = await chat(
       buildWritingScenePrompt(),
       buildWritingSceneUserPrompt(previousTopics),
       512
     );
 
-    // Image and prompt cue both depend on description but not on each other — run in parallel
-    const sessionId = randomUUID();
-    const [imagePath, promptCue] = await Promise.all([
-      generateSceneImage(description.trim(), sessionId),
-      chatOpenAI(
-        "You are a creative writing prompt designer for 10-year-olds. Given an image description, write a single evocative line (10-15 words max) that could appear alongside the image as a writing prompt. Do not tell them what to write — just hint at the scene. Output only the prompt line, no quotes.",
-        `Image: ${description.trim()}`
-      ),
-    ]);
+    const imagePath = STATIC_WRITING_IMAGE_PATH;
+    const promptCue = await chat(
+      "You are a creative writing prompt designer for 10-year-olds. Given an image description, write a single evocative line (10-15 words max) that could appear alongside the image as a writing prompt. Do not tell them what to write — just hint at the scene. Output only the prompt line, no quotes.",
+      `Image: ${description.trim()}`
+    );
 
     const session = await prisma.writingSession.create({
       data: {

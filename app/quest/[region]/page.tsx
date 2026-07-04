@@ -9,12 +9,17 @@ import { isQuestRegionEnabled } from "@/lib/productConfig";
 
 const SESSION_LENGTHS = [5, 10, 15, 35] as const;
 const DIFFICULTIES = ["Apprentice", "Journeyman", "Archmage"] as const;
+const DIFFICULTY_LABELS: Record<(typeof DIFFICULTIES)[number], string> = {
+  Apprentice: "Foundation",
+  Journeyman: "ASET Standard",
+  Archmage: "Extension",
+};
 
 const REGION_META: Record<string, { emoji: string; colour: string; description: string; pace: string }> = {
   "Lake of Reflection": {
-    emoji: "📖",
+    emoji: "R",
     colour: "#73CBE5",
-    description: "Read a passage and answer exam-style comprehension questions.",
+    description: "Read source-informed passages, answer deeper comprehension questions, and justify with evidence.",
     pace: "Timed practice, about 60 seconds per question",
   },
 };
@@ -91,9 +96,9 @@ export default function QuestHubPage() {
       <div className="tq-shell">
         <GameNav profile={profile} />
         <main className="max-w-xl mx-auto px-6 py-20 text-center">
-          <div className="text-6xl mb-6">{meta.emoji}</div>
+          <div className="mx-auto mb-6 grid h-16 w-16 place-items-center rounded-full border border-[#E7C77766] text-2xl font-bold">{meta.emoji}</div>
           <h1 className="text-2xl font-bold mb-3" style={{ color: "#E7C777", fontFamily: "Georgia, serif" }}>
-            This quest is not enabled
+            This simulation is not enabled
           </h1>
           <p className="mb-8" style={{ color: "#EADFC8", opacity: 0.75, lineHeight: 1.7 }}>
             The current learning design is focused on Reading Comprehension and Writing.
@@ -114,41 +119,38 @@ export default function QuestHubPage() {
       <GameNav profile={profile} />
 
       <main className="tq-page max-w-4xl">
-        {/* Back */}
         <Link
           href="/home"
           className="mb-6 inline-flex items-center gap-2 text-sm transition-opacity hover:opacity-80"
           style={{ color: "#B68A3A" }}
         >
-          ← Home
+          ← Mage Workspace
         </Link>
 
-        {/* Region Header */}
-        <div className="tq-panel mb-6 p-6 sm:p-8">
+        <div className="tq-paper tq-workspace-grid mb-6 p-6 sm:p-8">
           <div className="mb-4 flex items-start justify-between gap-6">
             <div>
               <p className="tq-label mb-2">Reading Comprehension</p>
           <h1
-                className="tq-heading text-3xl sm:text-4xl"
+                className="text-3xl font-bold sm:text-5xl"
+                style={{ color: "#16213B", fontFamily: "Georgia, serif" }}
           >
-                Exam practice setup
+                Reading Simulation
           </h1>
-              <p className="mt-3 max-w-2xl text-base leading-7" style={{ color: "rgba(234,223,200,0.76)" }}>
+              <p className="mt-3 max-w-2xl text-base leading-7" style={{ color: "#4A3925" }}>
             {meta.description}
           </p>
             </div>
-            <span className="hidden text-5xl sm:block" aria-hidden="true">{meta.emoji}</span>
+            <span className="hidden h-16 w-16 place-items-center rounded-full border text-2xl font-bold sm:grid" style={{ color: "#0F6B78", borderColor: "rgba(15,107,120,0.38)" }} aria-hidden="true">{meta.emoji}</span>
           </div>
-          <p className="text-sm" style={{ color: "#E7C777" }}>
+          <p className="text-sm font-semibold" style={{ color: "#0F6B78" }}>
             {meta.pace}
           </p>
         </div>
 
-        {/* Session Config */}
         <div
-          className="tq-panel-quiet mb-6 p-6"
+          className="tq-ink-card mb-6 rounded-lg p-6"
         >
-          {/* Number of Questions */}
           <div className="mb-6">
             <h3 className="tq-label mb-3">
               Number of questions
@@ -172,10 +174,9 @@ export default function QuestHubPage() {
             </div>
           </div>
 
-          {/* Difficulty */}
           <div>
             <h3 className="tq-label mb-3">
-              Difficulty
+              Simulation level
             </h3>
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
               {DIFFICULTIES.map((diff) => (
@@ -190,14 +191,14 @@ export default function QuestHubPage() {
                     fontFamily: "Georgia, serif",
                   }}
                 >
-                  {diff}
+                  {DIFFICULTY_LABELS[diff]}
                 </button>
               ))}
             </div>
             <p className="mt-3 text-sm" style={{ color: "rgba(234,223,200,0.62)" }}>
-              {difficulty === "Apprentice" && "Accessible — great for building confidence"}
+              {difficulty === "Apprentice" && "Foundation — build confidence before tighter timing"}
               {difficulty === "Journeyman" && "Standard — matches ASET difficulty"}
-              {difficulty === "Archmage" && "Challenging — harder than the real exam"}
+              {difficulty === "Archmage" && "Extension — harder texts and subtler answer choices"}
             </p>
           </div>
         </div>
@@ -217,9 +218,9 @@ export default function QuestHubPage() {
               </div>
               <button
                 onClick={() => startQuest(weakKnowledgePoints.map((item) => item.knowledgePointCode))}
-                className="tq-button-secondary px-5 py-3 text-sm"
+                  className="tq-button-secondary px-5 py-3 text-sm"
               >
-                Start focused set
+                Start focused simulation
               </button>
             </div>
             <div className="space-y-3">
@@ -297,7 +298,7 @@ export default function QuestHubPage() {
           className="tq-panel-quiet mb-6 p-4 text-sm"
         >
           <p style={{ color: "#EADFC8", opacity: 0.7 }}>
-            Questions are prepared before the timer begins. You can move between questions and save items for review.
+            Questions are prepared before the timer begins. Reading sets should use source-informed passages, deeper inference, and evidence-based review.
           </p>
         </div>
 
@@ -308,7 +309,7 @@ export default function QuestHubPage() {
             style={{ background: "#3A2A1D", border: "1px solid #B68A3A" }}
           >
             <p style={{ color: "#E7C777" }}>
-              ⚠️ You only have {profile.quillEnergy} 🪶 Quill Energy — hints will use your remaining energy.
+              You only have {profile.quillEnergy} energy. Hints will use your remaining energy.
               Energy restores daily (10 per day).
             </p>
           </div>
@@ -323,7 +324,7 @@ export default function QuestHubPage() {
             boxShadow: "0 4px 20px rgba(231, 199, 119, 0.3)",
           }}
         >
-          Begin reading practice — {sessionLength} questions
+          Begin Reading Simulation — {sessionLength} questions
         </button>
       </main>
     </div>

@@ -35,6 +35,10 @@ function getNullableString(question: Record<string, unknown>, key: string) {
   return typeof value === "string" && value.trim() ? value : null;
 }
 
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
 function getQuestionOptions(question: Record<string, unknown>) {
   if (Array.isArray(question.options)) return question.options;
   if (Array.isArray(question.options_ar)) return question.options_ar;
@@ -43,7 +47,7 @@ function getQuestionOptions(question: Record<string, unknown>) {
 
 function getVisualData(question: Record<string, unknown>) {
   const visual: Record<string, unknown> = {};
-  for (const key of ["gridData", "options_ar", "staticSvg", "optionSvgs", "type", "isStatic", "evidenceQuotes", "stimulusType", "stimulus", "structuredVisual", "metadata"]) {
+  for (const key of ["gridData", "options_ar", "staticSvg", "optionSvgs", "type", "isStatic", "evidenceQuotes", "stimulusType", "stimulus", "structuredVisual", "sourceNote", "adaptationNote", "metadata"]) {
     if (question[key] !== undefined) visual[key] = question[key];
   }
   return Object.keys(visual).length > 0 ? JSON.stringify(visual) : null;
@@ -64,13 +68,28 @@ function flattenStimulusPacks(raw: unknown[], sessionLength: number) {
     );
     const stimulusTitle = getString(pack, "stimulusTitle") || getString(pack, "passageTitle");
     const stimulusType = getString(pack, "stimulusType") || getString(pack, "passageType");
+    const sourceNote =
+      getString(pack, "sourceNote") ||
+      getString(pack, "sourceCitation") ||
+      getString(pack, "source") ||
+      getString(pack, "sourceTitle");
+    const adaptationNote = getString(pack, "adaptationNote");
 
     for (const q of pack.questions) {
+      const question = q as Record<string, unknown>;
+      const metadata = isRecord(question.metadata) ? question.metadata : {};
       flat.push({
-        ...(q as object),
+        ...question,
         context: stimulusText,
         passageTitle: stimulusTitle,
         stimulusType,
+        sourceNote,
+        adaptationNote,
+        metadata: {
+          ...metadata,
+          ...(sourceNote ? { sourceNote } : {}),
+          ...(adaptationNote ? { adaptationNote } : {}),
+        },
       });
     }
   }
@@ -78,10 +97,57 @@ function flattenStimulusPacks(raw: unknown[], sessionLength: number) {
   return flat.slice(0, sessionLength);
 }
 
+async function generateAndValidateAiQuestions(params: {
+  systemPrompt: string;
+  userPrompt: string;
+  subject: "QR" | "AR" | "RC";
+  attempts?: number;
+}) {
+  const { systemPrompt, userPrompt, subject, attempts = 2 } = params;
+  let lastError: unknown;
+
+  for (let attempt = 1; attempt <= attempts; attempt++) {
+    try {
+      const raw = await chat(systemPrompt, userPrompt, 8192);
+      const parsed = parseJSON<unknown[]>(raw);
+      return validateQuestQuestions(parsed, subject) as unknown[];
+    } catch (error) {
+      lastError = error;
+      console.warn(`AI ${subject} question generation attempt ${attempt} failed`, error);
+    }
+  }
+
+  throw lastError instanceof Error
+    ? lastError
+    : new Error("AI question generation failed.");
+}
+
 function sanitizeStimulusText(text: string) {
   return text
     .replace(/^Figure\s+\d+\s*:\s*/gim, "Scene description: ")
     .replace(/^Figure\s+\d+\s*[—-]\s*/gim, "Scene description: ");
+}
+
+function normalizeRcKnowledgePointMix(points: typeof RC_KNOWLEDGE_POINTS): typeof RC_KNOWLEDGE_POINTS {
+  const byCode = new Map(RC_KNOWLEDGE_POINTS.map((point) => [point.code, point]));
+  const selectedCodes = new Set(points.map((point) => point.code));
+  const include = (codes: KnowledgePointCode[]) =>
+    codes
+      .filter((code) => selectedCodes.has(code) || code === "RC-03" || code === "RC-02")
+      .map((code) => byCode.get(code))
+      .filter((point): point is NonNullable<typeof point> => point != null);
+
+  // A single RC passage must have one coherent stimulus type. Data/table work
+  // cannot be reliably mixed with static cartoon literacy in one stimulus.
+  if (selectedCodes.has("RC-06")) {
+    return include(["RC-06", "RC-03", "RC-02", "RC-05", "RC-08", "RC-04"]);
+  }
+
+  if (selectedCodes.has("RC-09")) {
+    return include(["RC-09", "RC-03", "RC-02", "RC-05", "RC-04"]);
+  }
+
+  return points;
 }
 
 function buildTargetedAllocation(params: {
@@ -216,7 +282,9 @@ export async function POST(request: NextRequest) {
     } else {
       // RC
       const targetedMix = [...challenge, ...familiar].map((item) => item.point);
-      const knowledgePointMix = targetedMix.length > 0 ? targetedMix : RC_KNOWLEDGE_POINTS;
+      const knowledgePointMix = normalizeRcKnowledgePointMix(
+        (targetedMix.length > 0 ? targetedMix : RC_KNOWLEDGE_POINTS) as typeof RC_KNOWLEDGE_POINTS
+      );
       systemPrompt = buildRCSystemPrompt();
       userPrompt = buildRCBatchPrompt({
         passageCount: 1,
@@ -228,8 +296,11 @@ export async function POST(request: NextRequest) {
     }
 
     if (!questions) {
-      const raw = await chat(systemPrompt, userPrompt, 8192);
-      questions = parseJSON<unknown[]>(raw);
+      questions = await generateAndValidateAiQuestions({
+        systemPrompt,
+        userPrompt,
+        subject: subject as "QR" | "AR" | "RC",
+      });
     }
 
     questions = validateQuestQuestions(

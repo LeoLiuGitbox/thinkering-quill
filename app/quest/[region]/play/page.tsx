@@ -18,6 +18,8 @@ interface Question {
   questionText: string;
   context?: string;
   passageTitle?: string;
+  sourceNote?: string;
+  adaptationNote?: string;
   options?: (string | Record<string, unknown>)[];
   correct: string;
   explanation: string;
@@ -90,7 +92,7 @@ export default function QuestPlayPage() {
     recommendedNextFocus?: WeakPointSummary[];
   } | null>(null);
   const [optionsUnlocked, setOptionsUnlocked] = useState(false);
-  const [loadingStatus, setLoadingStatus] = useState("Preparing your challenges…");
+  const [loadingStatus, setLoadingStatus] = useState("Preparing your reading set...");
   const [showExplanation, setShowExplanation] = useState(false);
   const [reflectionText, setReflectionText] = useState("");
   const [showReflection, setShowReflection] = useState(false);
@@ -167,6 +169,8 @@ export default function QuestPlayPage() {
           correct: "B",
           explanation: "The detail about listening before adjusting the spring reveals his patience and changes Mara's view.",
           evidenceQuotes: ["He listened to the faint click inside its petals"],
+          sourceNote: "Original ASET-style narrative stimulus for reading comprehension practice.",
+          adaptationNote: "Created for Year 5 inference training; not a verbatim article extract.",
           knowledgePointCode: "RC-03",
           estimatedReadTimeMs: 600,
           difficulty: "Journeyman",
@@ -184,7 +188,7 @@ export default function QuestPlayPage() {
     setLoading(false);
     setGenerationError(null);
     setOptionsUnlocked(true);
-    setLoadingStatus("Preparing your challenges…");
+    setLoadingStatus("Preparing your reading set...");
   }
 
   useEffect(() => {
@@ -220,7 +224,7 @@ export default function QuestPlayPage() {
       setProfile(profileData.profile);
 
       // Phase 1: Generate questions
-      setLoadingStatus("Summoning your challenges…");
+      setLoadingStatus("Preparing source-informed questions...");
       const res = await fetch("/api/quest/generate", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -544,7 +548,7 @@ export default function QuestPlayPage() {
     setSessionComplete(false);
     setSessionResults(null);
     setOptionsUnlocked(false);
-    setLoadingStatus("Preparing your challenges…");
+    setLoadingStatus("Preparing your reading set...");
     setShowExplanation(false);
     setReflectionText("");
     setShowReflection(false);
@@ -587,8 +591,8 @@ export default function QuestPlayPage() {
           </h2>
           <p style={{ color: "#B68A3A" }}>
             {isHintPhase
-              ? "Your hint scrolls will be ready before the first question appears"
-              : "The Archive prepares questions tailored to your mastery"}
+              ? "Study support will be ready before the first question appears"
+              : "The workspace is preparing questions tailored to your reading progress"}
           </p>
           {/* Progress bar */}
           <div className="mt-8 w-64 h-1 rounded-full overflow-hidden" style={{ background: "#1E2E5A" }}>
@@ -619,7 +623,7 @@ export default function QuestPlayPage() {
           <div className="text-center">
             <div className="text-7xl mb-6">✨</div>
             <h1 className="text-3xl font-bold mb-3" style={{ color: "#E7C777", fontFamily: "Georgia, serif" }}>
-              Quest Complete!
+              Simulation Complete
             </h1>
             <p className="text-5xl font-bold mb-2" style={{ color: "#E7C777" }}>
               +{sessionResults.totalSparks} ✦
@@ -658,7 +662,7 @@ export default function QuestPlayPage() {
               style={{ background: "#16213B", border: "1px solid #2E5A8E55" }}
             >
               <h3 className="text-sm uppercase tracking-widest mb-3" style={{ color: "#6BA3D6" }}>
-                Next quest focus
+                Next reading focus
               </h3>
               <div className="space-y-2">
                 {sessionResults.recommendedNextFocus.map((item) => (
@@ -679,6 +683,8 @@ export default function QuestPlayPage() {
                 questionText: state.question.questionText,
                 context: state.question.context,
                 passageTitle: state.question.passageTitle,
+                sourceNote: state.question.sourceNote,
+                adaptationNote: state.question.adaptationNote,
                 options: (state.question.options || state.question.options_ar || []) as Array<string | Record<string, unknown>>,
                 correctAnswer: state.question.correct,
                 userAnswer: state.userAnswer,
@@ -706,7 +712,7 @@ export default function QuestPlayPage() {
                 textAlign: "center",
               }}
             >
-              Archive Hall
+              Mage Workspace
             </Link>
             {questSessionId && (
               <Link
@@ -732,7 +738,7 @@ export default function QuestPlayPage() {
                 fontFamily: "Georgia, serif",
               }}
             >
-              Play again ✨
+              Run another set
             </button>
           </div>
         </div>
@@ -807,7 +813,7 @@ export default function QuestPlayPage() {
         <main className="max-w-xl mx-auto px-6 py-20 text-center">
           <div className="text-6xl mb-6">⚠️</div>
           <h1 className="text-2xl font-bold mb-3" style={{ color: "#E7C777", fontFamily: "Georgia, serif" }}>
-            The Archive could not prepare this quest
+            The workspace could not prepare this reading set
           </h1>
           <p className="mb-8" style={{ color: "#EADFC8", lineHeight: 1.7 }}>
             {generationError ?? "No questions were available for this run."}
@@ -847,7 +853,7 @@ export default function QuestPlayPage() {
       className="min-h-screen"
       style={{
         background:
-          "radial-gradient(circle at 16% 0%, rgba(107,180,196,0.13), transparent 30%), linear-gradient(180deg, #07142E 0%, #0B1733 55%, #081229 100%)",
+          "radial-gradient(circle at 16% 0%, rgba(107,180,196,0.12), transparent 30%), linear-gradient(180deg, #08152E 0%, #102044 52%, #0B1733 100%)",
       }}
     >
       <GameNav profile={profile} />
@@ -863,13 +869,13 @@ export default function QuestPlayPage() {
               style={{ background: "#1A2545", border: "1px solid #C84B31" }}
             >
               <p className="text-xs uppercase tracking-[0.22em] mb-2" style={{ color: "#F5A39A" }}>
-                Leave Active Quest
+                Leave Active Simulation
               </p>
               <h2 className="text-2xl font-bold mb-3" style={{ color: "#E7C777", fontFamily: "Georgia, serif" }}>
-                Continue this quest or abandon it?
+                Continue this simulation or abandon it?
               </h2>
               <p className="mb-6" style={{ color: "#EADFC8", lineHeight: 1.75 }}>
-                The current quest is still in progress. If you leave through the Hall navigation now, this run will be treated as abandoned.
+                The current reading simulation is still in progress. If you leave now, this run will be treated as abandoned.
               </p>
               <div className="flex gap-3">
                 <button
@@ -877,7 +883,7 @@ export default function QuestPlayPage() {
                   className="flex-1 rounded-xl py-3 font-bold"
                   style={{ border: "1px solid #B68A3A55", color: "#E7C777" }}
                 >
-                  Return to quest
+                  Return to simulation
                 </button>
                 <button
                   onClick={abandonQuest}
@@ -901,7 +907,7 @@ export default function QuestPlayPage() {
                 Parent handoff active
               </p>
               <p className="text-sm" style={{ color: "#EADFC8" }}>
-                This quest was launched from the parent report{parentHandoffNotice.mageName ? ` for ${parentHandoffNotice.mageName}` : ""}.
+                This reading simulation was launched from the parent report{parentHandoffNotice.mageName ? ` for ${parentHandoffNotice.mageName}` : ""}.
                 The recommended weak-skill focus has already been loaded.
               </p>
             </div>
@@ -934,7 +940,7 @@ export default function QuestPlayPage() {
             </button>
               <div>
                 <p className="text-xs uppercase" style={{ color: "#73CBE5", letterSpacing: "0.1em" }}>
-                  {isRC ? "Lake of Reflection" : region}
+                  {isRC ? "Reading Simulation" : region}
                 </p>
                 <h1 className="text-xl font-bold" style={{ color: "#F1D78A", fontFamily: "Georgia, serif" }}>
                   Question {currentIdx + 1} of {questions.length}
@@ -1024,33 +1030,46 @@ export default function QuestPlayPage() {
             <div
               className="min-w-0 overflow-hidden rounded-lg"
               style={{
-                background: "linear-gradient(180deg, rgba(239,230,213,0.98), rgba(220,205,177,0.98))",
-                border: "1px solid rgba(231,199,119,0.42)",
+                background: "linear-gradient(180deg, #F8EFD9 0%, #F1E3C4 50%, #E8D6AF 100%)",
+                border: "1px solid rgba(116,82,32,0.38)",
                 boxShadow: "0 24px 60px rgba(0,0,0,0.26)",
               }}
             >
               <div
                 className="flex flex-wrap items-center justify-between gap-3 border-b px-5 py-4"
-                style={{ borderColor: "rgba(15,28,63,0.16)" }}
+                style={{
+                  background: "rgba(255,248,229,0.54)",
+                  borderColor: "rgba(96,67,27,0.22)",
+                }}
               >
                 <div>
                   <p className="text-xs uppercase" style={{ color: "#2E7890", letterSpacing: "0.12em" }}>
                     Passage
                   </p>
                   <h2 className="mt-1 text-2xl font-bold" style={{ color: "#15203D", fontFamily: "Georgia, serif" }}>
-                    {current.question.passageTitle || "Lake of Reflection"}
+                    {current.question.passageTitle || "Reading Stimulus"}
                   </h2>
+                  {current.question.sourceNote && (
+                    <p className="mt-2 max-w-3xl text-sm leading-6" style={{ color: "#5E513F" }}>
+                      Source: {current.question.sourceNote}
+                    </p>
+                  )}
                 </div>
               </div>
               <div
-                className="quest-passage prose max-w-none overflow-y-auto px-5 py-5 text-base leading-8 sm:px-7"
+                className="quest-passage prose max-w-none overflow-y-auto px-5 py-6 text-lg leading-9 sm:px-8"
                 style={{
-                  color: "#1A2545",
+                  color: "#17213B",
                   maxHeight: "min(62vh, 620px)",
                   fontFamily: "Georgia, serif",
                 }}
               >
-                <MarkdownContext text={current.question.context} />
+                <MarkdownContext
+                  text={current.question.context}
+                  tone="paper"
+                  baseFontSize="1.15rem"
+                  baseLineHeight={1.82}
+                />
                 {current.question.structuredVisual != null ? (
                   <StructuredVisual
                     data={current.question.structuredVisual}
@@ -1359,7 +1378,7 @@ export default function QuestPlayPage() {
                   fontFamily: "Georgia, serif",
                 }}
               >
-                {submitting ? "Submitting…" : `Submit Quest (${answeredCount}/${questions.length} answered)`}
+                {submitting ? "Submitting..." : `Finish simulation (${answeredCount}/${questions.length} answered)`}
               </button>
             )}
           </div>

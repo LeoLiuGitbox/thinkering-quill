@@ -15,6 +15,7 @@ interface MarkdownContextProps {
   enableCharts?: boolean;
   baseFontSize?: string;
   baseLineHeight?: number;
+  tone?: "dark" | "paper";
 }
 
 type ChartDatum = { label: string; value: number };
@@ -116,8 +117,17 @@ export default function MarkdownContext({
   enableCharts = true,
   baseFontSize = "1.125rem",
   baseLineHeight = 1.9,
+  tone = "dark",
 }: MarkdownContextProps) {
   const blocks = parseBlocks(text, enableCharts);
+  const isPaper = tone === "paper";
+  const tableHeaderColor = isPaper ? "#21304F" : "#E7C777";
+  const tableCellColor = isPaper ? "#17213B" : "#EADFC8";
+  const tableBorderColor = isPaper ? "rgba(96, 67, 27, 0.34)" : "#B68A3A22";
+  const tableHeaderBorderColor = isPaper ? "rgba(96, 67, 27, 0.58)" : "#B68A3A66";
+  const tableStripeColor = isPaper ? "rgba(119, 82, 28, 0.08)" : "#EADFC808";
+  const chartBackground = isPaper ? "rgba(255, 248, 229, 0.78)" : "#0F1C3F";
+  const chartTextColor = isPaper ? "#17213B" : "#EADFC8";
 
   return (
     <div className={className} style={style}>
@@ -131,6 +141,7 @@ export default function MarkdownContext({
                 marginBottom: "0.75rem",
                 fontSize: baseFontSize,
                 lineHeight: baseLineHeight,
+                color: isPaper ? "#17213B" : undefined,
               }}
             >
               {block.content}
@@ -147,15 +158,15 @@ export default function MarkdownContext({
                 marginBottom: "1rem",
                 padding: "1rem",
                 borderRadius: "0.9rem",
-                background: "#0F1C3F",
-                border: "1px solid #B68A3A22",
+                background: chartBackground,
+                border: `1px solid ${tableBorderColor}`,
               }}
             >
               {block.title && (
                 <p
                   style={{
                     marginBottom: "0.9rem",
-                    color: "#E7C777",
+                    color: isPaper ? "#21304F" : "#E7C777",
                     fontWeight: 700,
                     fontSize: "1.05rem",
                   }}
@@ -172,18 +183,18 @@ export default function MarkdownContext({
                         justifyContent: "space-between",
                         gap: "1rem",
                         marginBottom: "0.25rem",
-                        color: "#EADFC8",
+                        color: chartTextColor,
                         fontSize: baseFontSize,
                       }}
                     >
                       <span>{item.label}</span>
-                      <span style={{ color: "#E7C777", fontWeight: 700 }}>{item.value}</span>
+                      <span style={{ color: isPaper ? "#77521C" : "#E7C777", fontWeight: 700 }}>{item.value}</span>
                     </div>
                     <div
                       style={{
                         height: "0.9rem",
                         borderRadius: "999px",
-                        background: "#1E2E5A",
+                        background: isPaper ? "rgba(119, 82, 28, 0.18)" : "#1E2E5A",
                         overflow: "hidden",
                       }}
                     >
@@ -211,9 +222,15 @@ export default function MarkdownContext({
             <table
               style={{
                 width: "100%",
-                borderCollapse: "collapse",
+                borderCollapse: "separate",
+                borderSpacing: 0,
                 fontSize: baseFontSize,
                 tableLayout: "fixed",
+                color: tableCellColor,
+                background: isPaper ? "rgba(255, 249, 232, 0.62)" : "transparent",
+                border: `1px solid ${tableBorderColor}`,
+                borderRadius: "0.5rem",
+                overflow: "hidden",
               }}
             >
               {header && (
@@ -225,8 +242,9 @@ export default function MarkdownContext({
                         style={{
                           padding: "6px 12px",
                           textAlign: "left",
-                          borderBottom: "2px solid #B68A3A66",
-                          color: "#E7C777",
+                          borderBottom: `2px solid ${tableHeaderBorderColor}`,
+                          color: tableHeaderColor,
+                          background: isPaper ? "rgba(231, 199, 119, 0.28)" : "transparent",
                           fontWeight: 700,
                           whiteSpace: "normal",
                           wordBreak: "break-word",
@@ -244,15 +262,15 @@ export default function MarkdownContext({
                 {(block.hasHeader ? body : block.rows).map((row, ri) => (
                   <tr
                     key={ri}
-                    style={{ background: ri % 2 === 0 ? "transparent" : "#EADFC808" }}
+                    style={{ background: ri % 2 === 0 ? "transparent" : tableStripeColor }}
                   >
                     {(row ?? []).map((cell, ci) => (
                       <td
                         key={ci}
                         style={{
                           padding: "5px 12px",
-                          borderBottom: "1px solid #B68A3A22",
-                          color: "#EADFC8",
+                          borderBottom: `1px solid ${tableBorderColor}`,
+                          color: tableCellColor,
                           fontSize: baseFontSize,
                           lineHeight: baseLineHeight,
                           whiteSpace: "normal",

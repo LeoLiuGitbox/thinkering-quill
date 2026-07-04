@@ -30,6 +30,8 @@ Writing is not treated as an authoritative automatic marking system. It uses AI 
 
 The stable RC / WR product requirements are maintained in `docs/product/rc_wr_user_requirements.md`, with rollout sequencing in `docs/product/rc_wr_execution_plan.md`. Those documents capture the current product direction: realistic study surfaces, real-world-informed RC materials, self-verifying RC answer explanations, exemplar-led WR Guided Writing, and exam-transfer-focused tournament practice.
 
+The active UI redesign proposal is maintained in `docs/product/rc_wr_ui_redesign_concept.md`. It reframes the product shell around a mature "Mage Workspace" and keeps Reading Simulation and Writing Skill Forge as the primary task surfaces. The design direction treats magic as identity and progression, while the active reading, writing, timing, evidence, and review interactions remain realistic preparation tools.
+
 ## Data Model
 
 Core Prisma models:

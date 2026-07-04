@@ -109,6 +109,7 @@ function buildPreflightPayload(questions: UnknownRecord[]) {
     index,
     context: typeof question.context === "string" ? question.context : "",
     passageTitle: typeof question.passageTitle === "string" ? question.passageTitle : "",
+    sourceNote: typeof question.sourceNote === "string" ? question.sourceNote : "",
     questionText: typeof question.questionText === "string" ? question.questionText : "",
     options: getOptions(question).map(optionText),
     correct: typeof question.correct === "string" ? question.correct : "",
@@ -152,6 +153,10 @@ function mergeRepairedQuestions(
         typeof item.explanation === "string" && item.explanation.trim()
           ? item.explanation
           : base.explanation,
+      sourceNote:
+        typeof item.sourceNote === "string" && item.sourceNote.trim()
+          ? item.sourceNote
+          : base.sourceNote,
       structuredVisual: isRecord(item.structuredVisual) ? item.structuredVisual : base.structuredVisual,
     });
   });
@@ -220,8 +225,15 @@ Required output item shape:
   "structuredVisual": { "type": "data_table | bar_chart | timeline | opinion_grid", "title": "optional", "...": "preserve existing structured visual data when present" }
 }`;
 
-  const repairedRaw = await chat(system, user, 8192);
-  questions = mergeRepairedQuestions(questions, parseJSON<unknown>(repairedRaw));
+  try {
+    const repairedRaw = await chat(system, user, 8192);
+    questions = mergeRepairedQuestions(questions, parseJSON<unknown>(repairedRaw));
+  } catch (error) {
+    console.warn(
+      "Question preflight repair failed; using original generated questions after local validation.",
+      error
+    );
+  }
   assertPreflightPassed(questions);
   return questions;
 }
